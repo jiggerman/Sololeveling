@@ -1,0 +1,1 @@
+{"required":true,"minVersion":"0.8","package":"local.releaseprobe.mixin","compatibilityLevel":"JAVA_21","client":["ProbeMixin"],"injectors":{"defaultRequire":1}}

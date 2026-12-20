@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="shadowfixture"
+version="1.0.0"
+displayName="Synthetic army fixture"
+
+[[dependencies.shadowfixture]]
+modId="monarchslegacy"
+type="required"
+versionRange="[1.2.0]"
+ordering="AFTER"
+side="CLIENT"
+

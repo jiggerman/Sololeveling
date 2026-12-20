@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "local.shadowrelease.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ArmyTabMixin", "ArmyStats", "ArmyKeyMixin", "ArmyServiceMixin", "ArmyOrdersAccess", "GateHintMixin"],
+  "injectors": {"defaultRequire": 1}
+}
