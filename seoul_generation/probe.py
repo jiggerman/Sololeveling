@@ -13,6 +13,7 @@ import zipfile
 from shadow_release.build_addon import (
     base, compile_project, dependency, deps, jar, jbin, lib, make_jar, out, profile, target, ver,
 )
+from seoul_generation.build_fix import FIX, build_fix
 
 MODULE = Path(__file__).resolve().parent
 BUILD = MODULE / "build"
@@ -29,8 +30,10 @@ def fresh_run(args):
         if source.parent != build or not (source / MARKER).is_file():
             raise ValueError("Укажите имя завершённого прогона из seoul_generation/build")
         recorded = json.loads((source / MARKER).read_text("utf8"))
-        if recorded != {"seed": args.seed, "legacy": args.legacy}:
-            raise ValueError("Совпадение сида и эпохи обязательно для повторного прогона")
+        if (recorded["seed"], recorded["legacy"], recorded.get("preset", "monarchslegacy:seoul")) != (
+            args.seed, args.legacy, args.preset
+        ):
+            raise ValueError("Повторный прогон требует того же сида, эпохи и пресета")
     work = Path(tempfile.mkdtemp(prefix=f"world-{args.seed}-", dir=build))
     (work / "seoul-test-profile").touch()
     if source:
@@ -51,6 +54,10 @@ def fresh_run(args):
         if not out.is_file():
             subprocess.run([sys.executable, "-m", "shadow_release.build_addon"], check=True, cwd=MODULE.parent)
         shutil.copyfile(out, work / "mods" / out.name)
+    if args.fix:
+        if not FIX.is_file():
+            build_fix()
+        shutil.copyfile(FIX, work / "mods" / FIX.name)
     return work
 
 
@@ -92,6 +99,10 @@ def launch(work, args):
         "reverse": str(args.reverse).lower(),
         "reload": str(bool(args.reopen)).lower(),
         "legacy": str(args.legacy).lower(),
+        "preset": args.preset,
+        "area": ";".join(",".join(map(str, area)) for area in args.area),
+        "point": ";".join(",".join(map(str, point)) for point in args.point),
+        "preservation": str(args.preservation).lower(),
         "camera": args.camera or "",
         "stay": str(args.stay).lower(),
     }
@@ -117,14 +128,33 @@ def launch(work, args):
     (work / "report.txt").write_text(report + "\n", "utf8")
     print("\n".join(line for line in report.splitlines() if not line.startswith("SEOUL_CHUNK ")))
     stage = "reload" if args.reopen else "fresh"
-    screenshots = [work / "screenshots" / f"seoul-{stage}{suffix}.png" for suffix in ("", "-rebuild")]
-    success = "SEOUL_SAMPLE_PASS " in report and (not args.camera or all(image.is_file() for image in screenshots))
+    screenshot = work / "screenshots" / f"seoul-{stage}.png"
+    photographed = not args.camera or ("SEOUL_CAMERA_READY " in report and screenshot.is_file())
     if exit_code is None:
         raise RuntimeError(f"Клиент не завершился за 360 секунд. Отчёт и журнал сохранены: {work}")
-    if exit_code or not success:
+    if exit_code or "SEOUL_SAMPLE_PASS " not in report or not photographed:
         print(log[-5500:])
         raise RuntimeError(f"Проба не завершилась успешно ({exit_code}): {logfile}")
-    (work / MARKER).write_text(json.dumps({"seed": args.seed, "legacy": args.legacy}), "utf8")
+    (work / MARKER).write_text(json.dumps({"seed": args.seed, "legacy": args.legacy, "preset": args.preset}), "utf8")
+    if args.preservation and "SEOUL_PRESERVATION_PASS " not in report:
+        raise AssertionError(f"Контрольный блок, надпись или содержимое не совпали: {work / 'report.txt'}")
+    if args.verify_templates:
+        checks = [line for line in report.splitlines() if line.startswith("SEOUL_TEMPLATE_CHECK ")]
+        if not checks or any(not line.endswith(" result=pass") for line in checks):
+            raise AssertionError(f"Состояния шаблона не совпали с исходной палитрой: {work / 'report.txt'}")
+
+
+def coordinates(count):
+    def parse(value):
+        try:
+            coords = tuple(map(int, value.split(",")))
+        except ValueError:
+            coords = ()
+        if len(coords) != count:
+            raise argparse.ArgumentTypeError(f"Ожидается {count} целых координат через запятую")
+        return coords
+
+    return parse
 
 
 def main():
@@ -134,8 +164,17 @@ def main():
     parser.add_argument("--reverse", action="store_true", help="Загрузить контрольные точки в обратном порядке")
     parser.add_argument("--reopen", help="Скопировать сохранение завершённого синтетического прогона")
     parser.add_argument("--shadow", action="store_true", help="Включить собранный ShadowRelease 1.1.0")
+    parser.add_argument("--fix", action="store_true", help="Включить seoulgenfix в тестовом клиенте")
+    parser.add_argument("--verify-templates", action="store_true", help="Проверить шаблоны кампуса и дворца по исходным палитрам")
+    parser.add_argument("--preservation", action="store_true", help="Проверить тестовый блок, табличку и контейнер при открытии копии")
     parser.add_argument("--russian", action="store_true", help="Включить локальный русский ресурс-пак")
     parser.add_argument("--legacy", action="store_true", help="Синтетическая эпоха LEGACY в 1.2.0")
+    parser.add_argument("--preset", default="monarchslegacy:seoul",
+                        choices=("monarchslegacy:seoul", "minecraft:normal"))
+    parser.add_argument("--area", action="append", type=coordinates(4), default=[], metavar="X1,Z1,X2,Z2",
+                        help="Обследовать чанки прямоугольника включительно, можно указать несколько")
+    parser.add_argument("--point", action="append", type=coordinates(3), default=[], metavar="X,Y,Z",
+                        help="Записать состояния блоков на точке и в её колонке, можно указать несколько")
     parser.add_argument("--distance", type=int, default=5, choices=range(2, 33), metavar="2–32")
     parser.add_argument("--camera", help="Снимок в точке X,Y,Z,yaw,pitch")
     parser.add_argument("--stay", action="store_true", help="Оставить синтетический клиент открытым до ручного выхода")

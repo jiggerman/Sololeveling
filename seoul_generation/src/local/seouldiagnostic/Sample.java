@@ -1,10 +1,13 @@
 package local.seouldiagnostic;
 
+import com.monarchslegacy.worldgen.city.CampusBuilder;
 import com.monarchslegacy.worldgen.city.Core;
 import com.monarchslegacy.worldgen.city.DistrictKind;
 import com.monarchslegacy.worldgen.city.DistrictPainter;
 import com.monarchslegacy.worldgen.city.SeoulCity;
+import com.monarchslegacy.worldgen.city.net.CityLayout;
 import com.monarchslegacy.worldgen.city.net.Parcel;
+import com.monarchslegacy.worldgen.city.net.SurfaceKind;
 import com.monarchslegacy.worldgen.city.seoul.SeoulNetPiece;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,6 +18,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -26,7 +30,6 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -35,28 +38,30 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -70,16 +75,10 @@ public class Sample {
     private static final Comparator<BlockPos> POSITION = Comparator.comparingInt((BlockPos pos) -> pos.getY())
         .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ);
 
-    private static final int CAPTURE_TICK = 200;
-    private static final int REBUILD_DELAY = 120;
-
+    private final CameraCapture capture = new CameraCapture(System.getProperty("seouldiagnostic.camera", ""));
     private boolean started;
-    private boolean cameraMoved;
-    private volatile boolean pictureSaved;
-    private volatile List<WatchBlock> watchedFacade = List.of();
-    private volatile List<WatchBlock> watchedCamera = List.of();
     private volatile boolean sampled;
-    private int stopAfter;
+    private int settledTicks;
 
     public Sample() {
         if (!Boolean.getBoolean("seouldiagnostic.enabled")
@@ -103,7 +102,8 @@ public class Sample {
             }
         }
         if (sampled && client.player != null && client.screen == null) {
-            finish(client);
+            boolean finished = capture.requested() ? capture.tick(client) : ++settledTicks >= 200;
+            if (finished && !Boolean.getBoolean("seouldiagnostic.stay")) client.stop();
         }
         if (started || !(client.screen instanceof TitleScreen title)) return;
         started = true;
@@ -115,8 +115,8 @@ public class Sample {
             new LevelSettings("SeoulTest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
                 new GameRules(), WorldDataConfiguration.DEFAULT),
             new WorldOptions(Long.getLong("seouldiagnostic.seed", 170079L), true, false),
-            registry -> registry.registryOrThrow(Registries.WORLD_PRESET)
-                .getOptional(ResourceLocation.parse("monarchslegacy:seoul")).orElseThrow().createWorldDimensions(),
+            registry -> registry.registryOrThrow(Registries.WORLD_PRESET).getOptional(ResourceLocation.parse(
+                System.getProperty("seouldiagnostic.preset", "monarchslegacy:seoul"))).orElseThrow().createWorldDimensions(),
             title);
     }
 
@@ -146,47 +146,63 @@ public class Sample {
         if (city.era().id().equals("legacy") != Boolean.getBoolean("seouldiagnostic.legacy")) {
             throw new IllegalStateException("Unexpected Seoul era " + city.era());
         }
+        if (Boolean.getBoolean("seouldiagnostic.preservation")) checkPreservation(level, city.association());
         var generator = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
         System.out.printf("SEOUL_WORLD %d %s %s %s %s%n", level.getSeed(), level.dimension().location(), city.era(), city.site(), generator.generatorSettings().unwrapKey().orElseThrow().location());
+        System.out.printf("SEOUL_MODS seoulgenfix=%s shadowrelease=%s%n", version("seoulgenfix"), version("shadowrelease"));
+        CityLayout layout = city.net().orElse(null);
+        var points = positions("point");
+        var areas = positions("area");
+        var order = surveyChunks(points, areas);
+        boolean targeted = !order.isEmpty();
         var targets = new LinkedHashMap<String, BlockPos>();
         targets.put("association", city.association());
         for (var kind : new DistrictKind[]{DistrictKind.HOSPITAL, DistrictKind.COMMERCIAL, DistrictKind.RESIDENTIAL, DistrictKind.RIVER}) {
-            var points = city.centres(kind);
-            System.out.printf("SEOUL_CENTRES %s %s%n", kind, points.stream().limit(5).map(BlockPos::toShortString).toList());
-            points.stream().findFirst().ifPresent(pos -> targets.put(kind.name(), pos));
+            var centres = city.centres(kind);
+            System.out.printf("SEOUL_CENTRES %s %s%n", kind, centres.stream().limit(5).map(BlockPos::toShortString).toList());
+            centres.stream().findFirst().ifPresent(pos -> targets.put(kind.name(), pos));
         }
         city.net().ifPresent(net -> net.parcels().stream()
             .filter(p -> p.key().contains("hospital") || p.key().contains("association"))
             .forEach(p -> System.out.printf("SEOUL_PARCEL %s %s %d %d %s%n", p.key(), p.frontMiddle().toShortString(), p.sizeX(), p.sizeZ(), p.front())));
-        var order = new LinkedHashSet<ChunkPos>();
         for (var target : targets.entrySet()) {
             var chunk = new ChunkPos(target.getValue());
             System.out.printf("SEOUL_ANCHOR %s %s %s%n", target.getKey(), target.getValue().toShortString(), chunk);
-            for (int dz = -1; dz <= 1; dz++) {
-                for (int dx = -1; dx <= 1; dx++) order.add(new ChunkPos(chunk.x + dx, chunk.z + dz));
-            }
+            if (!targeted) addNearby(order, chunk);
         }
         var parcels = city.net().stream().flatMap(net -> net.parcels().stream())
-            .filter(p -> p.key().equals("hospital") || p.key().equals("association") ||
-                         p.key().equals("association_plaza")).toList();
-        for (var parcel : parcels) {
-            var a = new ChunkPos(BlockPos.containing(parcel.x() - 16, 0, parcel.z() - 16));
-            var b = new ChunkPos(BlockPos.containing(parcel.x() + parcel.sizeX() + 15, 0, parcel.z() + parcel.sizeZ() + 15));
-            ChunkPos.rangeClosed(a, b).forEach(order::add);
+            .filter(p -> targeted ? order.stream().anyMatch(chunk -> overlaps(p, chunk)) :
+                p.key().equals("hospital") || p.key().equals("association") || p.key().equals("association_plaza"))
+            .toList();
+        if (!targeted) {
+            for (var parcel : parcels) {
+                var a = new ChunkPos(new BlockPos(parcel.x() - 16, 0, parcel.z() - 16));
+                var b = new ChunkPos(new BlockPos(parcel.x() + parcel.sizeX() + 15, 0, parcel.z() + parcel.sizeZ() + 15));
+                ChunkPos.rangeClosed(a, b).forEach(order::add);
+            }
         }
         var route = new ArrayList<>(order);
         if (Boolean.getBoolean("seouldiagnostic.reverse")) Collections.reverse(route);
         var suspended = new HashSet<BlockPos>();
         long startedAt = System.nanoTime();
         var stateIds = new IdentityHashMap<BlockState, byte[]>();
+        var structures = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         for (var pos : route) {
             var chunk = level.getChunk(pos.x, pos.z);
             var watched = new BlockPos.MutableBlockPos();
             var hash = sha256();
             int candidates = 0;
             int stairs = 0;
+            int floorAir = 0;
+            String firstFloorAir = "-";
             for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
                 for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
+                    if (targeted && layout != null) {
+                        var plan = layout.sample(x, z);
+                        if (isDryFloor(plan.kind()) && chunk.getBlockState(watched.set(x, plan.y(), z)).isAir()) {
+                            if (++floorAir == 1) firstFloorAir = "[" + watched.toShortString() + "] " + plan.kind();
+                        }
+                    }
                     int highest = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, Math.floorMod(x, 16), Math.floorMod(z, 16));
                     int bottom = chunk.getMinBuildHeight();
                     hash.update((bottom + ":" + highest + "\n").getBytes(StandardCharsets.UTF_8));
@@ -208,15 +224,21 @@ public class Sample {
             }
             var designs = chunk.getAllStarts().values().stream().flatMap(start -> start.getPieces().stream())
                 .filter(SeoulNetPiece.class::isInstance).map(p -> ((SeoulNetPiece)p).design()).toList();
-            System.out.printf("SEOUL_CHUNK %d %d %s %s stairs=%d suspended=%d starts=%s%n",
-                pos.x, pos.z, chunk.getPersistedStatus(), HexFormat.of().formatHex(hash.digest()), stairs, candidates, designs);
+            var references = chunk.getAllReferences().entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+                .map(entry -> structures.getKey(entry.getKey())).filter(key -> key != null && key.getPath().startsWith("seoul_"))
+                .sorted().toList();
+            System.out.printf("SEOUL_CHUNK %d %d %s %s stairs=%d suspended=%d starts=%s seoul_refs=%s floor_air=%d first=%s%n",
+                pos.x, pos.z, chunk.getPersistedStatus(), HexFormat.of().formatHex(hash.digest()), stairs, candidates, designs,
+                references, floorAir, firstFloorAir);
         }
         for (var parcel : parcels) {
-            checkParcel(level, parcel);
-            if (parcel.key().equals("hospital")) {
-                checkHospitalRoute(level, parcel);
-                watchedFacade = watchFacade(level, parcel);
-            }
+            checkParcel(level, parcel, order);
+            if (!targeted && parcel.key().equals("hospital")) checkHospitalRoute(level, parcel);
+            if (parcel.key().equals("campus")) TemplateAudit.report(level, parcel, CampusBuilder.Grounds.CAMPUS, order);
+            if (parcel.key().equals("palace")) TemplateAudit.report(level, parcel, CampusBuilder.Grounds.PALACE, order);
+        }
+        for (int[] point : points) {
+            reportPoint(level, city, layout, new BlockPos(point[0], point[1], point[2]));
         }
         reportSuspended(city, suspended, order);
         System.out.printf("SEOUL_SAMPLE_PASS chunks=%d parcels=%d columns=%d elapsed_ms=%d%n",
@@ -225,95 +247,82 @@ public class Sample {
         sampled = true;
     }
 
-    private void finish(Minecraft client) {
-        ++stopAfter;
-        String camera = System.getProperty("seouldiagnostic.camera", "");
-        if (!camera.isEmpty()) {
-            if (!cameraMoved) {
-                cameraMoved = true;
-                var values = camera.split(",");
-                var server = client.getSingleplayerServer();
-                if (server == null) throw new IllegalStateException("Expected an integrated test server");
-                client.options.hideGui = true;
-                int fov = client.options.fov().get();
-                double aspect = (double) client.getMainRenderTarget().width / client.getMainRenderTarget().height;
-                server.execute(() -> moveCamera(server, values, fov, aspect));
-            }
-            String stage = Boolean.getBoolean("seouldiagnostic.reload") ? "reload" : "fresh";
-            if (stopAfter == CAPTURE_TICK) capture(client, stage, false);
-            if (stopAfter == CAPTURE_TICK + 1) client.levelRenderer.allChanged();
-            if (stopAfter == CAPTURE_TICK + REBUILD_DELAY) capture(client, stage + "-rebuild", true);
-        }
-        if ((camera.isEmpty() && stopAfter >= 200 || pictureSaved)
-                && !Boolean.getBoolean("seouldiagnostic.stay")) client.stop();
+    private static List<int[]> positions(String name) {
+        String text = System.getProperty("seouldiagnostic." + name, "");
+        if (text.isEmpty()) return List.of();
+        return Arrays.stream(text.split(";"))
+            .map(row -> Arrays.stream(row.split(",")).mapToInt(Integer::parseInt).toArray()).toList();
     }
 
-    private void capture(Minecraft client, String stage, boolean last) {
-        var view = client.gameRenderer.getMainCamera();
-        System.out.printf(java.util.Locale.ROOT, "SEOUL_CAMERA %s %s %.2f %.2f%n",
-            stage, view.getPosition(), view.getYRot(), view.getXRot());
-        for (var watch : java.util.stream.Stream.concat(watchedFacade.stream(), watchedCamera.stream()).toList()) {
-            var pos = watch.position();
-            var chunk = new ChunkPos(pos);
-            if (client.level.hasChunk(chunk.x, chunk.z)) {
-                var actual = client.level.getBlockState(pos);
-                System.out.printf("SEOUL_CLIENT %s case=%s xyz=[%s] expected=%s actual=%s compiled=%s%n",
-                    stage, watch.label(), pos.toShortString(), watch.state(), actual, client.levelRenderer.isSectionCompiled(pos));
-            } else {
-                System.out.printf("SEOUL_CLIENT %s case=%s xyz=[%s] expected=%s chunk_absent=%s%n",
-                    stage, watch.label(), pos.toShortString(), watch.state(), chunk);
-            }
-        }
-        var filename = "seoul-" + stage + ".png";
-        int width = client.getMainRenderTarget().width;
-        int height = client.getMainRenderTarget().height;
-        Screenshot.grab(client.gameDirectory, filename, client.getMainRenderTarget(), result -> {
-            System.out.printf("SEOUL_SCREEN %s %dx%d%n", filename, width, height);
-            if (last) pictureSaved = true;
-        });
+    private static String version(String id) {
+        return ModList.get().getModContainerById(id).map(mod -> mod.getModInfo().getVersion().toString()).orElse("-");
     }
 
-    private static List<WatchBlock> watchFacade(ServerLevel level, Parcel parcel) {
-        var blocks = new ArrayList<WatchBlock>();
-        for (int u : new int[]{3, parcel.lot().canvas().width - 4}) {
-            for (int y : new int[]{4, 17, 25}) {
-                var point = parcel.point(u, y, 9);
-                blocks.add(new WatchBlock("facade", point, level.getBlockState(point)));
-            }
+    static Set<ChunkPos> surveyChunks(List<int[]> points, List<int[]> areas) {
+        var order = new LinkedHashSet<ChunkPos>();
+        for (int[] point : points) addNearby(order, new ChunkPos(new BlockPos(point[0], point[1], point[2])));
+        for (int[] area : areas) {
+            var first = new ChunkPos(new BlockPos(Math.min(area[0], area[2]), 0, Math.min(area[1], area[3])));
+            var last = new ChunkPos(new BlockPos(Math.max(area[0], area[2]), 0, Math.max(area[1], area[3])));
+            ChunkPos.rangeClosed(first, last).forEach(order::add);
         }
-        return List.copyOf(blocks);
+        return order;
     }
 
-    private record WatchBlock(String label, BlockPos position, BlockState state) {}
-
-    private void moveCamera(MinecraftServer server, String[] values, int fov, double aspect) {
-        var player = server.getPlayerList().getPlayers().getFirst();
-        var level = server.overworld();
-        level.setDayTime(6000);
-        level.setWeatherParameters(6000, 0, false, false);
-        player.setGameMode(GameType.SPECTATOR);
-        float yaw = Float.parseFloat(values[3]);
-        float pitch = Float.parseFloat(values[4]);
-        player.teleportTo(level, Double.parseDouble(values[0]), Double.parseDouble(values[1]),
-            Double.parseDouble(values[2]), yaw, pitch);
-
-        // Trace a few points in the left half of the same view that the client will capture.
-        Vec3 eye = player.getEyePosition();
-        Vec3 forward = Vec3.directionFromRotation(pitch, yaw);
-        Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = right.cross(forward).normalize();
-        double scale = Math.tan(Math.toRadians(fov) / 2);
-        var hits = new ArrayList<WatchBlock>();
-        for (double[] point : new double[][]{{-0.88, 0.28}, {-0.75, 0.28}, {-0.64, 0.18}}) {
-            Vec3 ray = forward.add(right.scale(point[0] * scale * aspect)).add(up.scale(point[1] * scale)).normalize();
-            var hit = level.clip(new ClipContext(eye, eye.add(ray.scale(80)), ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE, player));
-            if (hit.getType() == HitResult.Type.BLOCK) {
-                var pos = hit.getBlockPos();
-                hits.add(new WatchBlock("camera-left", pos, level.getBlockState(pos)));
-            }
+    private static void addNearby(Set<ChunkPos> order, ChunkPos center) {
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) order.add(new ChunkPos(center.x + dx, center.z + dz));
         }
-        watchedCamera = List.copyOf(hits);
+    }
+
+    private static boolean overlaps(Parcel parcel, ChunkPos chunk) {
+        return parcel.x() <= chunk.getMaxBlockX() && parcel.x() + parcel.sizeX() > chunk.getMinBlockX()
+            && parcel.z() <= chunk.getMaxBlockZ() && parcel.z() + parcel.sizeZ() > chunk.getMinBlockZ();
+    }
+
+    private static boolean isDryFloor(SurfaceKind kind) {
+        return kind != SurfaceKind.NONE && kind != SurfaceKind.EDGE && kind != SurfaceKind.WATER && kind != SurfaceKind.BRIDGE;
+    }
+
+    private static void reportPoint(ServerLevel level, SeoulCity.Located city, CityLayout layout, BlockPos pos) {
+        var chunk = level.getChunkAt(pos);
+        int height = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16));
+        String type = city.quarterAt(pos.getX(), pos.getZ()).orElse("-");
+        var planned = layout == null ? null : layout.sample(pos.getX(), pos.getZ());
+        var column = new LinkedHashMap<Integer, BlockState>();
+        BlockState previous = null;
+        for (int y = Math.max(chunk.getMinBuildHeight(), height - 32); y <= height; y++) {
+            BlockState current = chunk.getBlockState(pos.atY(y));
+            if (current != previous) column.put(y, current);
+            previous = current;
+        }
+        System.out.printf("SEOUL_POINT xyz=[%s] chunk=%s status=%s quarter=%s point=%s surface=%d plan=%s transitions=%s%n",
+            pos.toShortString(), chunk.getPos(), chunk.getPersistedStatus(), type, chunk.getBlockState(pos), height,
+            planned == null ? "-" : planned.kind() + "/" + planned.y(), column);
+    }
+
+    private static void checkPreservation(ServerLevel level, BlockPos association) {
+        var anchor = association.atY(level.getMaxBuildHeight() - 12);
+        var sign = anchor.above();
+        var chest = anchor.east(3);
+        String text = "SOL-01 контроль";
+        if (!Boolean.getBoolean("seouldiagnostic.reload")) {
+            level.setBlockAndUpdate(anchor, Blocks.GOLD_BLOCK.defaultBlockState());
+            level.setBlockAndUpdate(sign, Blocks.OAK_SIGN.defaultBlockState());
+            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            var board = (SignBlockEntity) level.getBlockEntity(sign);
+            board.setText(board.getFrontText().setMessage(0, Component.literal(text)), true);
+            ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.STICK, 7));
+        }
+        if (!level.getBlockState(anchor).is(Blocks.GOLD_BLOCK)
+                || !(level.getBlockEntity(sign) instanceof SignBlockEntity board)
+                || !board.getFrontText().getMessage(0, false).getString().equals(text)
+                || !(level.getBlockEntity(chest) instanceof ChestBlockEntity container)
+                || !container.getItem(0).is(Items.STICK) || container.getItem(0).getCount() != 7) {
+            throw new IllegalStateException("Synthetic block, sign or chest contents did not survive at " + anchor);
+        }
+        System.out.printf("SEOUL_PRESERVATION_PASS reload=%s xyz=[%s]%n",
+            Boolean.getBoolean("seouldiagnostic.reload"), anchor.toShortString());
     }
 
     private static MessageDigest sha256() {
@@ -394,7 +403,7 @@ public class Sample {
             path == null ? 0 : path.getNodeCount());
     }
 
-    private void checkParcel(ServerLevel level, Parcel parcel) {
+    private void checkParcel(ServerLevel level, Parcel parcel, Set<ChunkPos> observed) {
         var canvas = parcel.lot().canvas();
         class Compare implements DistrictPainter.Sink {
             int finalNonAir;
@@ -408,8 +417,10 @@ public class Sample {
             @Override
             public void set(int x, int y, int z, BlockState expected) {
                 if (expected.isAir()) return;
+                var point = new BlockPos(x, y, z);
+                if (!observed.contains(new ChunkPos(point))) return;
                 finalNonAir++;
-                BlockState actual = level.getBlockState(new BlockPos(x, y, z));
+                BlockState actual = level.getBlockState(point);
                 if (actual.getBlock() == expected.getBlock()) return;
                 if (actual.isAir()) {
                     missing++;
