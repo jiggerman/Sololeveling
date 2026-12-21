@@ -1,0 +1,175 @@
+{
+  "versions": [
+    {
+      "id": "t3ruzodq",
+      "project": "YL57xq9U",
+      "version": "1.8.12+1.21.1-neoforge",
+      "date": "2025-06-17",
+      "side": "client",
+      "loaders": [
+        "neoforge"
+      ],
+      "license": "LGPL-3.0-only",
+      "required": [
+        "Pb3OXVqC"
+      ],
+      "page": "https://modrinth.com/mod/iris/version/t3ruzodq",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/t3ruzodq/iris-neoforge-1.8.12%2Bmc1.21.1.jar",
+      "filename": "iris-neoforge-1.8.12+mc1.21.1.jar",
+      "sha512": "57b8026a3c3c433cf6123d63dc6ce7e11f6d480a72926370db1fc7f2b06059bc16a753ecd7e7af659c19e90b592103196b0e89585ce4f0744a4ca433f59bcf1a"
+    },
+    {
+      "id": "Pb3OXVqC",
+      "project": "AANobbMI",
+      "version": "mc1.21.1-0.6.13-neoforge",
+      "date": "2025-04-04",
+      "side": "client",
+      "loaders": [
+        "neoforge"
+      ],
+      "license": "LicenseRef-Polyform-Shield-1.0.0",
+      "required": [],
+      "page": "https://modrinth.com/mod/sodium/version/Pb3OXVqC",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/Pb3OXVqC/sodium-neoforge-0.6.13%2Bmc1.21.1.jar",
+      "filename": "sodium-neoforge-0.6.13+mc1.21.1.jar",
+      "sha512": "ce58f34d05d96c0a109a5cea23c741f6bdb2e6be31fc087c5989274cefca5f10ba0c08c62083cf554a51f2c7667bf46e4164383f675c844e77633aef2659996b"
+    },
+    {
+      "id": "KduFYu4t",
+      "project": "YL57xq9U",
+      "version": "1.8.14-beta.1+1.21.1-neoforge",
+      "date": "2026-06-13",
+      "side": "client",
+      "loaders": [
+        "neoforge"
+      ],
+      "license": "LGPL-3.0-only",
+      "required": [
+        "uMOpc5uV"
+      ],
+      "page": "https://modrinth.com/mod/iris/version/KduFYu4t",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/KduFYu4t/iris-neoforge-1.8.14-beta.1%2Bmc1.21.1.jar",
+      "filename": "iris-neoforge-1.8.14-beta.1+mc1.21.1.jar",
+      "sha512": "33fddb430e16222902eac75b8b3d57c381b0f3cc729f3b56c4628df12ca108f23a0b11e2feb167923d6d14d1fc7e8ee1a977ec421b19d1951bdca74c4092b9c5"
+    },
+    {
+      "id": "uMOpc5uV",
+      "project": "AANobbMI",
+      "version": "mc1.21.1-0.8.13-neoforge",
+      "date": "2026-08-28",
+      "side": "client",
+      "loaders": [
+        "neoforge"
+      ],
+      "license": "LicenseRef-Polyform-Shield-1.0.0",
+      "required": [],
+      "page": "https://modrinth.com/mod/sodium/version/uMOpc5uV",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/uMOpc5uV/sodium-neoforge-0.8.13%2Bmc1.21.1.jar",
+      "filename": "sodium-neoforge-0.8.13+mc1.21.1.jar",
+      "sha512": "4f537696af95411e9daf15795fb5fcbc49913d488a96fa912fa8f1d7db408710995e8a1461190f3cd0f8217bf9e35e9539176592428ed587ca2d7aa84450a390"
+    },
+    {
+      "id": "lmC9ppNR",
+      "project": "izsIPI7a",
+      "version": "9.6b",
+      "date": "2026-11-28",
+      "side": "client",
+      "loaders": [
+        "iris",
+        "optifine"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "required": [],
+      "page": "https://modrinth.com/shader/makeup-ultra-fast-shaders/version/lmC9ppNR",
+      "url": "https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip",
+      "filename": "MakeUp-UltraFast-9.6b.zip",
+      "sha512": "a44b5d1fc74d62aae61b91c76ee84d2213547586b79119ab84926b78e30cafd01ed7ded3451f478fd1634f2e7026e839b828a4eb197ccf4408f599d23dc2dce4"
+    },
+    {
+      "id": "fokAwHpM",
+      "project": "HVnmMxH1",
+      "version": "r5.10.1",
+      "date": "2026-12-03",
+      "side": "client",
+      "loaders": [
+        "iris",
+        "optifine"
+      ],
+      "license": "LicenseRef-Custom",
+      "required": [],
+      "page": "https://modrinth.com/shader/complementary-reimagined/version/fokAwHpM",
+      "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+      "filename": "ComplementaryReimagined_r5.10.1.zip",
+      "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+    }
+  ],
+  "profiles": {
+    "sodium": {
+      "mods": [
+        "Pb3OXVqC"
+      ]
+    },
+    "loader": {
+      "mods": [
+        "t3ruzodq",
+        "Pb3OXVqC"
+      ]
+    },
+    "makeup": {
+      "mods": [
+        "t3ruzodq",
+        "Pb3OXVqC"
+      ],
+      "shader": "lmC9ppNR",
+      "settings": {
+        "REFLECTION_SLIDER": "1",
+        "SHADOW_LOCK": "64",
+        "SHADOW_QTY_SLIDER": "1",
+        "V_CLOUDS": "0",
+        "VOL_LIGHT": "0",
+        "BLOOM": "false",
+        "MOTION_BLUR": "false",
+        "DOF": "false"
+      }
+    },
+    "balance": {
+      "mods": [
+        "t3ruzodq",
+        "Pb3OXVqC"
+      ],
+      "shader": "fokAwHpM",
+      "settings": {
+        "shadowDistance": "64.0",
+        "SHADOW_QUALITY": "0",
+        "LIGHTSHAFT_QUALI_DEFINE": "0",
+        "CLOUD_QUALITY": "1",
+        "BLOCK_REFLECT_QUALITY": "1",
+        "WATER_REFLECT_QUALITY": "1",
+        "BLOOM_STRENGTH": "0.063",
+        "RAIN_PUDDLES": "0",
+        "MOTION_BLUR_EFFECT": "-1"
+      }
+    },
+    "cinema": {
+      "mods": [
+        "t3ruzodq",
+        "Pb3OXVqC"
+      ],
+      "shader": "fokAwHpM",
+      "settings": {
+        "shadowDistance": "128.0",
+        "SHADOW_QUALITY": "2",
+        "LIGHTSHAFT_QUALI_DEFINE": "0",
+        "CLOUD_QUALITY": "2",
+        "BLOCK_REFLECT_QUALITY": "3",
+        "WATER_REFLECT_QUALITY": "2",
+        "BLOOM_STRENGTH": "0.09",
+        "RAIN_PUDDLES": "2",
+        "MOTION_BLUR_EFFECT": "-1",
+        "COLORED_LIGHTING": "192",
+        "DETAIL_QUALITY": "3",
+        "ENTITY_SHADOW": "1"
+      }
+    }
+  }
+}
