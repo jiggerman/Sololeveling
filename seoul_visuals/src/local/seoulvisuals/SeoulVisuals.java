@@ -42,6 +42,7 @@ public final class SeoulVisuals {
     static final DeferredHolder<SoundEvent, SoundEvent> TYRES = sound("tyres");
     static final DeferredHolder<SoundEvent, SoundEvent> TYRES_WET = sound("tyres_wet");
     static final DeferredHolder<SoundEvent, SoundEvent> BUS_STOP = sound("bus_stop");
+    static final DeferredHolder<SoundEvent, SoundEvent> CROSSING = sound("crossing");
 
     static {
         var config = new ModConfigSpec.Builder();

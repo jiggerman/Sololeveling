@@ -171,6 +171,8 @@ def generate(src, destination):
         "tyres_wet": {"sounds": [{"name": f"{MOD}:tyres_wet", "attenuation_distance": 25}]},
         "bus_stop": {"subtitle": f"subtitles.{MOD}.bus_stop", "sounds": [
             {"name": f"{MOD}:bus_stop", "attenuation_distance": 20}]},
+        "crossing": {"subtitle": f"subtitles.{MOD}.crossing", "sounds": [
+            {"name": f"{MOD}:crossing", "attenuation_distance": 12}]},
     })
 
     off_models = meshes("off")
@@ -215,6 +217,7 @@ def generate(src, destination):
         lang.update({f"sign.{MOD}.{key}": f"{short} %s" for key, short in
                      zip(("north", "east", "south", "west"), (north, east, south, west))})
         lang[f"subtitles.{MOD}.bus_stop"] = ("Шипение тормозов автобуса" if locale == "ru_ru" else "Bus brakes hiss")
+        lang[f"subtitles.{MOD}.crossing"] = ("Сигнал у перехода" if locale == "ru_ru" else "Crossing signal")
         write_json(assets, f"lang/{locale}.json", lang)
 
     write_json(data, "tags/block/facades.json", {"values": ["minecraft:" + name for name in (

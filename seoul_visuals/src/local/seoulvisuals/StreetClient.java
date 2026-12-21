@@ -18,6 +18,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -46,6 +47,15 @@ public final class StreetClient {
         container.registerConfig(ModConfig.Type.CLIENT, CONFIG);
         StreetPulse.client = this::receive;
         NeoForge.EVENT_BUS.addListener(this::tick);
+        NeoForge.EVENT_BUS.addListener(this::crossingSound);
+    }
+
+    private void crossingSound(PlaySoundEvent event) {
+        var sound = event.getSound();
+        if (sound == null || !sound.getLocation().equals(SeoulVisuals.CROSSING.get().getLocation())) return;
+        var client = Minecraft.getInstance();
+        if (!AUDIO.get() || !inTown(client.level) || calm > 0 || client.player == null || client.screen != null
+            || !client.level.canSeeSky(client.player.blockPosition())) event.setSound(null);
     }
 
     public static boolean brakeLights(VehicleEntity vehicle) {

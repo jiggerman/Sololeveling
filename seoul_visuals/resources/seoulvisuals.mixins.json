@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "local.seoulvisuals.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["SeoulNetPieceMixin"],
+  "mixins": ["SeoulNetPieceMixin", "ErrandGoalMixin"],
   "client": ["VehicleRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

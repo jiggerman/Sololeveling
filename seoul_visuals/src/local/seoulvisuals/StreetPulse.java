@@ -1,6 +1,7 @@
 package local.seoulvisuals;
 
 import com.monarchslegacy.core.gate.GateService;
+import com.monarchslegacy.entity.HunterEntity;
 import com.monarchslegacy.entity.VehicleEntity;
 import com.monarchslegacy.entity.street.Driver;
 import com.monarchslegacy.worldgen.city.DistrictKind;
@@ -8,6 +9,7 @@ import com.monarchslegacy.worldgen.city.SeoulCity;
 import com.monarchslegacy.worldgen.city.net.CityLayout;
 import com.monarchslegacy.worldgen.city.net.SurfaceKind;
 import java.util.Comparator;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -16,17 +18,19 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-record StreetPulse(int district, int bus1, int bus2, int bus3) implements CustomPacketPayload {
+public record StreetPulse(int district, int bus1, int bus2, int bus3) implements CustomPacketPayload {
     private static final Type<StreetPulse> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SeoulVisuals.ID, "street"));
     private static final StreamCodec<RegistryFriendlyByteBuf, StreetPulse> CODEC = StreamCodec.composite(
         ByteBufCodecs.VAR_INT, StreetPulse::district, ByteBufCodecs.VAR_INT, StreetPulse::bus1,
         ByteBufCodecs.VAR_INT, StreetPulse::bus2, ByteBufCodecs.VAR_INT, StreetPulse::bus3, StreetPulse::new);
     private static final StreetPulse QUIET = new StreetPulse(0, -1, -1, -1);
+    private static final WeakHashMap<ServerLevel, Long> LAST_CROSSING = new WeakHashMap<>();
     static Consumer<StreetPulse> client = ignored -> {};
 
     @Override
@@ -45,6 +49,22 @@ record StreetPulse(int district, int bus1, int bus2, int bus3) implements Custom
         CityLayout layout = city == null ? null : city.net().orElse(null);
         if (layout == null) return;
         for (var player : level.players()) PacketDistributor.sendToPlayer(player, at(level, player, city, layout));
+    }
+
+    public static void onCrossing(ServerLevel level, HunterEntity walker) {
+        if (level.dimension() != Level.OVERWORLD || !walker.civilian()) return;
+        var pos = walker.blockPosition();
+        var layout = SeoulCity.locate(level.getServer()).flatMap(SeoulCity.Located::net).orElse(null);
+        if (layout == null || !layout.contains(pos.getX(), pos.getZ())) return;
+        var surface = layout.sample(pos.getX(), pos.getZ());
+        if (surface.edge() == null || !layout.crosswalk(surface.edge(), surface.along())) return;
+        long clock = level.getGameTime();
+        synchronized (LAST_CROSSING) {
+            long previous = LAST_CROSSING.getOrDefault(level, clock - 60);
+            if (clock - previous < 60) return;
+            LAST_CROSSING.put(level, clock);
+        }
+        level.playSound(null, pos, SeoulVisuals.CROSSING.get(), SoundSource.AMBIENT, 0.27F, 1F);
     }
 
     private static StreetPulse at(ServerLevel level, ServerPlayer player, SeoulCity.Located city, CityLayout layout) {

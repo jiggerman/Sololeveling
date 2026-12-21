@@ -1,6 +1,7 @@
 """Reproduce the original Ogg assets with NumPy and python-soundfile."""
 
 from pathlib import Path
+import argparse
 
 import numpy as np
 import soundfile
@@ -36,12 +37,21 @@ def render():
     time = np.arange(size) / RATE
     envelope = np.minimum(time * 32, 1.0) * np.exp(-5.4 * time) * np.minimum((1 - time) * 12, 1.0)
     brake = envelope * (0.42 * band(rng, size, 420, 2300) + 0.055 * np.sin(2 * np.pi * (110 - 48 * time) * time))
-    return {"city": city, "tyres": dry, "tyres_wet": wet, "bus_stop": brake}
+    envelope = np.clip(np.sin(5.8 * np.pi * (time + 0.04)), 0, 1) ** 2 * np.exp(-2.2 * time)
+    ping = 0.22 * np.sin(2 * np.pi * 630 * time) + 0.067 * np.sin(2 * np.pi * 975 * time)
+    crossing = envelope * (ping + 0.020 * band(rng, size, 350, 1900)) * np.minimum(time * 25, 1.0)
+    return {"city": city, "tyres": dry, "tyres_wet": wet, "bus_stop": brake, "crossing": crossing}
 
 
 if __name__ == "__main__":
+    audio_files = render()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=audio_files)
+    choice = parser.parse_args().only
     DESTINATION.mkdir(parents=True, exist_ok=True)
-    for name, audio in render().items():
+    for name, audio in audio_files.items():
+        if choice and name != choice:
+            continue
         file = DESTINATION / f"{name}.ogg"
         with soundfile.SoundFile(file, "w", samplerate=RATE, channels=1, format="OGG", subtype="VORBIS") as stream:
             for start in range(0, len(audio), 4096):
