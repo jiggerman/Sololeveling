@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "local.seoulgenfix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["CampusBuilderMixin"],
+  "injectors": {"defaultRequire": 1}
+}
