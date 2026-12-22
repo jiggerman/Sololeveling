@@ -4,6 +4,8 @@ import com.monarchslegacy.worldgen.city.Canvas;
 import com.monarchslegacy.worldgen.city.Frame;
 import com.monarchslegacy.worldgen.city.net.CityLayout;
 import com.monarchslegacy.worldgen.city.net.Parcel;
+import com.monarchslegacy.worldgen.city.net.Sample;
+import com.monarchslegacy.worldgen.city.net.StreetStyle;
 import com.monarchslegacy.worldgen.city.seoul.fill.SeoulQuarters;
 import java.util.HashMap;
 import java.util.List;
@@ -24,7 +26,7 @@ import static local.seoulfacades.FacadeRules.Use;
 
 public final class FacadePaint {
     private static final ThreadLocal<Pass> CURRENT = new ThreadLocal<>();
-    private static final Map<CityLayout, Map<Plot, Building>> QUARTERS = new WeakHashMap<>();
+    private static final Map<CityLayout, QuarterPlan> QUARTERS = new WeakHashMap<>();
     private static final boolean AUDIT = Boolean.getBoolean("seoulfacades.audit");
     private static final String STOCK = "chests/city/stock/";
 
@@ -32,19 +34,35 @@ public final class FacadePaint {
 
     public static void paint(WorldGenLevel level, BoundingBox bounds, BoundingBox piece,
                              ChunkPos chunk, int design, Runnable paint) {
-        if (design != 3 || !SeoulFacades.enabled(level.getLevel())) {
+        int version = SeoulFacades.rulesVersion(level.getLevel());
+        if (design != 3 || version == 0) {
             paint.run();
             return;
         }
         var previous = CURRENT.get();
         CURRENT.set(new Pass(level.getSeed(), level.getMinBuildHeight(), level.getMaxBuildHeight(),
-            chunk, bounds, piece));
+            chunk, bounds, piece, SeoulFacades.pavingEnabled(version)));
         try {
             paint.run();
         } finally {
             if (previous == null) CURRENT.remove();
             else CURRENT.set(previous);
         }
+    }
+
+    public static BlockState roadSurface(CityLayout layout, StreetStyle style, Sample sample, int x, int z,
+                                         BlockState original) {
+        var pass = CURRENT.get();
+        if (pass == null || !pass.paving || !"seoul".equals(layout.id())
+                || !StreetPaving.eligible(style, sample, original) || !pass.contains(x, sample.y(), z)) return original;
+        if (pass.streets == null) pass.streets = quarters(layout).streets(layout);
+        BlockState state = StreetPaving.surface(pass.streets, layout, style, sample, x, z, original);
+        if (AUDIT && state != original) {
+            String role = sample.kind() + (sample.edge() == null ? "" : "/" + sample.edge().kind());
+            System.out.printf("SEOUL_PAVING\t%d\t%s\t%d,%d,%d\t%s\t%s%n", pass.seed, role,
+                x, sample.y(), z, original, state);
+        }
+        return state;
     }
 
     public static void parcel(CityLayout layout, Canvas canvas, Frame frame, Runnable emit) {
@@ -73,16 +91,19 @@ public final class FacadePaint {
             emit.run();
             return;
         }
-        Map<Plot, Building> buildings;
-        synchronized (QUARTERS) {
-            buildings = QUARTERS.computeIfAbsent(layout, FacadePaint::survey);
-        }
-        emit(pass, buildings.get(new Plot(islet, x, z, front)), canvas, emit);
+        emit(pass, quarters(layout).buildings.get(new Plot(islet, x, z, front)), canvas, emit);
     }
 
-    private static Map<Plot, Building> survey(CityLayout layout) {
+    private static QuarterPlan quarters(CityLayout layout) {
+        synchronized (QUARTERS) {
+            return QUARTERS.computeIfAbsent(layout, FacadePaint::survey);
+        }
+    }
+
+    private static QuarterPlan survey(CityLayout layout) {
+        var plots = List.copyOf(SeoulQuarters.audit(layout));
         var buildings = new HashMap<Plot, Building>();
-        for (var placed : SeoulQuarters.audit(layout)) {
+        for (var placed : plots) {
             String type = placed.building().split("/", 2)[0];
             String quarter = layout.islet(placed.islet()).map(CityLayout.Islet::quarter).orElse("");
             Use use = FacadeRules.building(type, quarter);
@@ -91,7 +112,7 @@ public final class FacadePaint {
             var plot = new Plot(placed.islet(), placed.x(), placed.z(), placed.front());
             buildings.put(plot, new Building(key, type, use, placed.x(), placed.z(), placed.shops()));
         }
-        return Map.copyOf(buildings);
+        return new QuarterPlan(Map.copyOf(buildings), plots);
     }
 
     private static void emit(Pass pass, Building building, Canvas canvas, Runnable emit) {
@@ -160,6 +181,22 @@ public final class FacadePaint {
 
     private record Plot(String islet, int x, int z, Direction front) {}
     private record Building(String key, String type, Use use, int x, int z, List<String> shops) {}
+
+    private static final class QuarterPlan {
+        final Map<Plot, Building> buildings;
+        final List<SeoulQuarters.Placed> plots;
+        private StreetPaving.Plan streets;
+
+        QuarterPlan(Map<Plot, Building> buildings, List<SeoulQuarters.Placed> plots) {
+            this.buildings = buildings;
+            this.plots = plots;
+        }
+
+        synchronized StreetPaving.Plan streets(CityLayout layout) {
+            if (streets == null) streets = StreetPaving.plan(layout, plots);
+            return streets;
+        }
+    }
 
     private record Tenants(Use left, Use right, boolean divided, int split) {
         Use useAt(int u, Face face, int h, Use fallback) {
@@ -246,15 +283,23 @@ public final class FacadePaint {
         final ChunkPos chunk;
         final BoundingBox clip;
         final BoundingBox piece;
+        final boolean paving;
+        StreetPaving.Plan streets;
         Facade facade;
 
-        Pass(long seed, int minY, int maxY, ChunkPos chunk, BoundingBox clip, BoundingBox piece) {
+        Pass(long seed, int minY, int maxY, ChunkPos chunk, BoundingBox clip, BoundingBox piece, boolean paving) {
             this.seed = seed;
             this.minY = minY;
             this.maxY = maxY;
             this.chunk = chunk;
             this.clip = clip;
             this.piece = piece;
+            this.paving = paving;
+        }
+
+        boolean contains(int x, int y, int z) {
+            return (x >> 4) == chunk.x && (z >> 4) == chunk.z && y >= minY && y < maxY
+                && clip.isInside(x, y, z) && piece.isInside(x, y, z);
         }
     }
 }

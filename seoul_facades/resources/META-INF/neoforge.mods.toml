@@ -4,9 +4,9 @@ license="MIT"
 
 [[mods]]
 modId="seoulfacades"
-version="0.1.0"
+version="0.2.0"
 displayName="Сеул — облицовка"
-description='Четыре стиля наружной отделки для новых миров Сеула в Monarchs Legacy.'
+description='Четыре стиля наружной отделки и покрытие улиц для новых миров Сеула в Monarchs Legacy.'
 
 [[mixins]]
 config="seoulfacades.mixins.json"

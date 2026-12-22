@@ -19,12 +19,20 @@ def main():
         with zipfile.ZipFile(path) as archive:
             available.update(archive.namelist())
     with zipfile.ZipFile(ADDON) as addon:
-        for kind in ("facades", "windows"):
+        available.update(addon.namelist())
+        for kind in ("facades", "windows", "paving"):
             tag = json.loads(addon.read(f"data/seoulvisuals/tags/block/{kind}.json"))
             assert tag["replace"] is False
             for identifier in tag["values"]:
                 namespace, path = identifier.split(":", 1)
                 assert f"assets/{namespace}/blockstates/{path}.json" in available, identifier
+        # Every texel of each marked top has one face. Catch holes and coplanar overlaps.
+        for name in ("road_arrow", "granite_border"):
+            model = json.loads(addon.read(f"assets/seoulfacades/models/block/{name}.json"))
+            pixels = [(x, z) for part in model["elements"] if "up" in part["faces"]
+                      for x in range(part["from"][0], part["to"][0])
+                      for z in range(part["from"][2], part["to"][2])]
+            assert len(pixels) == len(set(pixels)) == 256, name
     classes = BUILD / "testclasses"
     compile_project(MODULE / "test", classes, [ADDON, *cp])
     classpath = os.pathsep.join(map(str, [classes, ADDON, *cp, target / (profile + ".jar")]))

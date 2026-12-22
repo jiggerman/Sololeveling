@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +21,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 @EventBusSubscriber(modid = "seouldiagnostic", value = Dist.CLIENT)
 public final class FacadeProbe {
@@ -29,6 +31,7 @@ public final class FacadeProbe {
     private static int spawnTicks;
     private static int savedCameras;
     private static CameraCapture capture;
+    private static volatile PavingTraffic traffic;
 
     private FacadeProbe() {}
 
@@ -53,8 +56,15 @@ public final class FacadeProbe {
 
     @SubscribeEvent
     public static void inventory(PlayerEvent.PlayerLoggedInEvent event) {
-        if (OPTIONS == null || !OPTIONS.get("preservation").getAsBoolean()
-                || !(event.getEntity() instanceof ServerPlayer player)) return;
+        if (OPTIONS == null || !(event.getEntity() instanceof ServerPlayer player)) return;
+        var target = OPTIONS.get("traffic");
+        if (target != null && target.isJsonArray()) {
+            var coordinates = target.getAsJsonArray();
+            var pos = new BlockPos(coordinates.get(0).getAsInt(), coordinates.get(1).getAsInt(),
+                coordinates.get(2).getAsInt());
+            traffic = new PavingTraffic(player, pos, OPTIONS.get("paving_control").getAsBoolean());
+        }
+        if (!OPTIONS.get("preservation").getAsBoolean()) return;
         var fixture = new ItemStack(Items.AMETHYST_SHARD, 7);
         fixture.set(DataComponents.CUSTOM_NAME, Component.literal("Контроль SOL-03"));
         boolean reopening = OPTIONS.get("reopen").getAsBoolean();
@@ -65,8 +75,19 @@ public final class FacadeProbe {
     }
 
     @SubscribeEvent
+    public static void trafficTick(LevelTickEvent.Post event) {
+        var test = traffic;
+        if (test != null && event.getLevel() == test.level()) test.tick();
+    }
+
+    @SubscribeEvent
     public static void capture(ClientTickEvent.Post event) {
         if (!surveyFinished) return;
+        var drive = traffic;
+        if (drive != null && drive.done()) {
+            Minecraft.getInstance().stop();
+            return;
+        }
         var cameras = OPTIONS.getAsJsonArray("cameras");
         if (cameraIndex >= cameras.size()) return;
         Minecraft client = Minecraft.getInstance();

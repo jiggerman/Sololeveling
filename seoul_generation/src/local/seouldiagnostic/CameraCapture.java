@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -122,6 +123,10 @@ final class CameraCapture {
     private void prepare(MinecraftServer server, int fov, double aspect, double distance) {
         var player = server.getPlayerList().getPlayers().getFirst();
         var level = server.overworld();
+        if (batch) {
+            level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+            level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+        }
         level.setDayTime(dayTime);
         level.setWeatherParameters(rain ? 0 : 6000, rain ? 6000 : 0, rain, false);
         player.setGameMode(GameType.SPECTATOR);

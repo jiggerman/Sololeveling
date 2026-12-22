@@ -2,7 +2,7 @@ package local.seoulfacades;
 
 import com.mojang.logging.LogUtils;
 import com.monarchslegacy.worldgen.city.seoul.SeoulEra;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -12,6 +12,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
@@ -25,15 +26,20 @@ public final class SeoulFacades {
     public static final String ID = "seoulfacades";
     static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation KOREA = ResourceLocation.parse("monarchslegacy:korea");
-    private static final int RULES_VERSION = 1;
+    private static final int FACADES_VERSION = 1;
+    private static final int PAVING_VERSION = 2;
     private static final String DATA_NAME = "seoulfacades_rules";
-    private static final Set<ServerLevel> ENABLED = ConcurrentHashMap.newKeySet();
+    private static final Map<ServerLevel, Integer> ENABLED = new ConcurrentHashMap<>();
     private final ModConfigSpec.BooleanValue enableForNewWorld;
+    private final ModConfigSpec.BooleanValue paveNewWorld;
 
-    public SeoulFacades(ModContainer container) {
+    public SeoulFacades(IEventBus modBus, ModContainer container) {
+        PavingBlocks.BLOCKS.register(modBus);
         var config = new ModConfigSpec.Builder();
         enableForNewWorld = config.comment("Облицовка при создании мира Сеул. Версия правил сохраняется в мире.")
             .define("facadesForNewWorlds", true);
+        paveNewWorld = config.comment("Новое покрытие улиц при создании мира с включённой облицовкой.")
+            .define("pavingForNewWorlds", true);
         container.registerConfig(ModConfig.Type.COMMON, config.build());
         NeoForge.EVENT_BUS.addListener(this::onLoad);
         NeoForge.EVENT_BUS.addListener(this::onUnload);
@@ -46,16 +52,17 @@ public final class SeoulFacades {
         var rules = storage.get(WorldRules.FACTORY, DATA_NAME);
         boolean initialized = level.getServer().getWorldData().overworldData().isInitialized();
         if (rules == null && !initialized && enableForNewWorld.get()) {
-            rules = new WorldRules(RULES_VERSION);
+            rules = new WorldRules(paveNewWorld.get() ? PAVING_VERSION : FACADES_VERSION);
             rules.setDirty();
             storage.set(DATA_NAME, rules);
             storage.save();
         }
         LOGGER.info("SOL-03: seed={}, initialized={}, rules={}", level.getSeed(), initialized,
             rules == null ? 0 : rules.version);
-        if (rules != null && rules.version == RULES_VERSION) {
+        if (rules != null && (rules.version == FACADES_VERSION || rules.version == PAVING_VERSION)) {
             FacadePalette.validate();
-            ENABLED.add(level);
+            if (rules.version == PAVING_VERSION) StreetPaving.validate();
+            ENABLED.put(level, rules.version);
         }
     }
 
@@ -63,8 +70,12 @@ public final class SeoulFacades {
         if (event.getLevel() instanceof ServerLevel level) ENABLED.remove(level);
     }
 
-    static boolean enabled(ServerLevel level) {
-        return ENABLED.contains(level);
+    static int rulesVersion(ServerLevel level) {
+        return ENABLED.getOrDefault(level, 0);
+    }
+
+    static boolean pavingEnabled(int version) {
+        return version == PAVING_VERSION;
     }
 
     private static boolean isSeoul(ChunkGenerator generator) {

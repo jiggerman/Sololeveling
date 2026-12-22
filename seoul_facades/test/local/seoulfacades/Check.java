@@ -2,7 +2,11 @@ package local.seoulfacades;
 
 import com.monarchslegacy.worldgen.city.Canvas;
 import com.monarchslegacy.worldgen.city.Frame;
+import com.monarchslegacy.worldgen.city.net.CityLayout;
+import com.monarchslegacy.worldgen.city.net.StreetNet.Kind;
+import com.monarchslegacy.worldgen.city.net.SurfaceKind;
 import com.monarchslegacy.worldgen.city.seoul.SeoulKeys;
+import com.monarchslegacy.worldgen.region.RegionLot;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -24,7 +28,71 @@ public final class Check {
         classifications();
         shell();
         catalog();
-        System.out.println("PASS: matrix, facade geometry, negative chunk boundaries, source and registry guards");
+        paving();
+        pavingAtEntrance();
+        System.out.println("PASS: facade geometry, registry guards, streets and same-height street/entrance/interior boundary");
+    }
+
+    private static void paving() {
+        eq(StreetPaving.Walk.BUSINESS, StreetPaving.quarter("gangnam#1"));
+        eq(StreetPaving.Walk.BUSINESS, StreetPaving.quarter("downtown#3"));
+        eq(StreetPaving.Walk.BRICK, StreetPaving.quarter("residential#2"));
+        eq(StreetPaving.Walk.GRAPHITE, StreetPaving.quarter("guilds#1"));
+        eq(StreetPaving.Walk.GRAPHITE, StreetPaving.quarter("hongdae#2"));
+        eq(StreetPaving.Walk.GRANITE, StreetPaving.quarter("unclassified"));
+        eq(Direction.NORTH, StreetPaving.cardinal(0, -1));
+        eq(Direction.SOUTH, StreetPaving.cardinal(0, 1));
+        eq(Direction.EAST, StreetPaving.cardinal(1, .2));
+        eq(Direction.WEST, StreetPaving.cardinal(-1, .2));
+        eq(true, StreetPaving.isDiagonal(-.7, .7));
+        eq(false, StreetPaving.isDiagonal(-.9, .4));
+        eq(true, StreetPaving.fullCube(Blocks.POLISHED_ANDESITE.defaultBlockState()));
+        eq(false, StreetPaving.fullCube(Blocks.SMOOTH_STONE_SLAB.defaultBlockState()));
+        eq(false, StreetPaving.fullCube(Blocks.CHEST.defaultBlockState()));
+        eq(false, StreetPaving.fullCube(Blocks.WATER.defaultBlockState()));
+        eq(false, SeoulFacades.pavingEnabled(0));
+        eq(false, SeoulFacades.pavingEnabled(1));
+        eq(true, SeoulFacades.pavingEnabled(2));
+    }
+
+    private static void pavingAtEntrance() {
+        int height = 69;
+        var building = new Canvas(7, 7, 4);
+        var city = CityLayout.builder("seoul-paving-fixture", 170079).center(0, 0).size(128, 128).ground(height)
+            .axis(Kind.STREET, -24, 0, 24, 0).axis(Kind.LANE, -24, 18, 24, 18)
+            .axis(Kind.ALLEY, -24, -13, 24, -13).axis(Kind.FOOTPATH, -24, -23, 24, -23)
+            .parcel("entrance", RegionLot.sized(7, 7, () -> building), -3, 7, Direction.NORTH).build();
+        var style = city.style();
+        var floor = style.sidewalk();
+        building.fill(0, 0, 0, 6, 0, 6, floor);
+        var door = Blocks.OAK_DOOR.defaultBlockState();
+        building.set(3, 1, 0, door);
+
+        var street = city.sample(0, 0);
+        var sidewalk = city.sample(0, 6);
+        var entrance = city.sample(0, 7);
+        var inside = city.sample(0, 9);
+        for (var sample : List.of(street, sidewalk, entrance, inside)) eq(height, sample.y());
+        eq(Kind.STREET, street.edge().kind());
+        eq(SurfaceKind.SIDEWALK, sidewalk.kind());
+        eq(SurfaceKind.PARCEL, entrance.kind());
+        eq(SurfaceKind.PARCEL, inside.kind());
+        eq(true, StreetPaving.eligible(style, street, style.road()));
+        eq(true, StreetPaving.eligible(style, sidewalk, floor));
+        eq(false, StreetPaving.eligible(style, entrance, building.get(3, 0, 0)));
+        eq(false, StreetPaving.eligible(style, entrance, door));
+        eq(false, StreetPaving.eligible(style, inside, building.get(3, 0, 2)));
+
+        var lane = city.sample(0, 18);
+        var alley = city.sample(0, -13);
+        var footpath = city.sample(0, -23);
+        for (var sample : List.of(lane, alley, footpath)) eq(SurfaceKind.ROAD, sample.kind());
+        eq(Kind.LANE, lane.edge().kind());
+        eq(Kind.ALLEY, alley.edge().kind());
+        eq(Kind.FOOTPATH, footpath.edge().kind());
+        eq(true, StreetPaving.eligible(style, lane, style.road()));
+        eq(true, StreetPaving.eligible(style, alley, style.cobble()));
+        eq(false, StreetPaving.eligible(style, footpath, style.path()));
     }
 
     private static void classifications() {

@@ -27,11 +27,15 @@ def load_run(name):
 
 def report(directory):
     states = {}
+    paving = {}
     with (directory / "report.txt").open(encoding="utf8") as lines:
         for line in lines:
             if line.startswith("SEOUL_FACADE\t"):
                 row = dict(zip(FIELDS, line.rstrip().split("\t")[1:], strict=True))
                 states[row["position"]] = row
+            elif line.startswith("SEOUL_PAVING\t"):
+                _, seed, surface, pos, before, after = line.rstrip().split("\t")
+                paving[pos] = (seed, surface, pos, before, after)
     settings = json.loads((directory / "facades-probe.json").read_text("utf8"))
     with (directory / "facades.tsv").open("w", encoding="utf8", newline="") as out:
         writer = csv.DictWriter(out, (*FIELDS, "skip_reason", "chunk_order", "after_reload"), delimiter="\t")
@@ -44,6 +48,11 @@ def report(directory):
     print("Корпуса", dict(Counter(kind for _, kind in {
         (row["building_key"], row["building_type"]) for row in states.values()})))
     print("Исходы", dict(Counter(row["result"] for row in states.values())))
+    with (directory / "paving.tsv").open("w", encoding="utf8", newline="") as out:
+        writer = csv.writer(out, delimiter="\t")
+        writer.writerow(("seed", "surface", "position", "source_state", "target_state"))
+        writer.writerows(paving.values())
+    print("Покрытие", dict(Counter((surface, TARGET.search(after)[1]) for _, surface, _, _, after in paving.values())))
     return states
 
 
