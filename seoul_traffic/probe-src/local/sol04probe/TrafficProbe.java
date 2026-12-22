@@ -61,6 +61,7 @@ public final class TrafficProbe {
     private boolean riding;
     private boolean rideScreen;
     private boolean rideDone;
+    private boolean rideFailed;
     private int rideAge;
     private long paid;
     private long initialCash;
@@ -160,7 +161,7 @@ public final class TrafficProbe {
             }
             subject = null;
             if (baseline || seen.containsAll(targets)) {
-                System.out.println("SOL04_PASS " + seen);
+                System.out.println((rideFailed ? "SOL04_INCOMPLETE " : "SOL04_PASS ") + seen);
                 client.stop();
             } else {
                 server.execute(() -> {
@@ -300,8 +301,7 @@ public final class TrafficProbe {
 
     private void rideTick(Minecraft client, net.minecraft.server.MinecraftServer server) {
         if (++rideAge > 1000) {
-            System.out.println("SOL04_FAIL Taxi did not complete");
-            client.stop();
+            finishFailedRide(client, server, "Taxi did not complete");
             return;
         }
         if (paid == 0 && client.screen instanceof TravelScreen) {
@@ -319,8 +319,7 @@ public final class TrafficProbe {
                 server.execute(() -> server.tickRateManager().setFrozen(false));
                 PacketDistributor.sendToServer(new TravelGoPayload(offer.mode(), entry.id(), TravelGoPayload.CASH));
             } catch (ReflectiveOperationException | RuntimeException error) {
-                System.out.println("SOL04_FAIL Taxi offer: " + error);
-                client.stop();
+                finishFailedRide(client, server, "Taxi offer: " + error);
             }
             return;
         }
@@ -339,12 +338,21 @@ public final class TrafficProbe {
                         shotAge = 54;
                     });
                 } else {
-                    System.out.println("SOL04_FAIL Unexpected taxi charge");
-                    client.execute(client::stop);
+                    client.execute(() -> finishFailedRide(client, server, "Unexpected taxi charge"));
                 }
             });
             rideScreen = false;
         }
+    }
+
+    private void finishFailedRide(Minecraft client, net.minecraft.server.MinecraftServer server, String reason) {
+        System.out.println("SOL04_FAIL " + reason);
+        server.execute(() -> server.tickRateManager().setFrozen(false));
+        client.setScreen(null);
+        riding = false;
+        rideDone = true;
+        rideFailed = true;
+        shotAge = 54;
     }
 
     private void fixture(net.minecraft.server.level.ServerLevel level, String target) {
