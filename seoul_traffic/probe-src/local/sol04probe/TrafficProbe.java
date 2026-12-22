@@ -57,6 +57,8 @@ public final class TrafficProbe {
     private volatile UUID fixture;
     private int searchStart;
     private int fixtureAttempt;
+    private final boolean fixedSample = Boolean.getBoolean("sol04.fixedSample");
+    private boolean samplePositioned;
     private boolean measured;
     private boolean riding;
     private boolean rideScreen;
@@ -121,7 +123,8 @@ public final class TrafficProbe {
             });
         }
         if (measure && !measured) {
-            benchmark(client, server);
+            if (fixedSample && !samplePositioned) positionSample(client, server);
+            else benchmark(client, server);
             return;
         }
         if (riding) {
@@ -205,14 +208,7 @@ public final class TrafficProbe {
         subject = key(vehicle);
         subjectId = vehicle.getUUID();
         shotAge = 0;
-        var front = Vec3.directionFromRotation(0, vehicle.getYRot());
-        var side = new Vec3(front.z, 0, -front.x);
-        boolean isBus = vehicle.kind() == Driver.Kind.BUS;
-        anchor = vehicle.position().add(front.scale(isBus ? 5.8 : 5))
-            .add(side.scale(isBus ? -4.8 : 4)).add(0, 0.5, 0);
-        var aim = vehicle.position().add(0, 0.8, 0).subtract(anchor.add(0, 1.62, 0));
-        yaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
-        pitch = (float) Math.toDegrees(-Math.atan2(aim.y, aim.horizontalDistance()));
+        camera(vehicle);
         System.out.printf("SOL04_SUBJECT kind=%s uuid=%s fixture=%s travel=%f region=%s pos=%s%n",
             subject, subjectId, subjectId.equals(fixture),
             vehicle.travelled(1F) - vehicle.travelled(0F), Regions.at(vehicle).map(r -> r.id()), vehicle.position());
@@ -220,6 +216,59 @@ public final class TrafficProbe {
             local.seoultraffic.Fleet.observe(subjectId);
             local.seoultraffic.TrafficClient.probeEnabled(false);
         }
+        server.execute(() -> {
+            server.tickRateManager().setFrozen(true);
+            var player = server.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SPECTATOR);
+            player.teleportTo(server.overworld(), anchor.x, anchor.y, anchor.z, yaw, pitch);
+        });
+    }
+
+    private void camera(VehicleEntity vehicle) {
+        var front = Vec3.directionFromRotation(0, vehicle.getYRot());
+        var side = new Vec3(front.z, 0, -front.x);
+        boolean bus = vehicle.kind() == Driver.Kind.BUS;
+        double curbSide = bus ? -4.8 : 4;
+        double ahead = bus ? 5.8 : 5;
+        var center = vehicle.position().add(0, bus ? 1.2 : 0.8, 0);
+        anchor = vehicle.position().add(front.scale(ahead)).add(side.scale(curbSide)).add(0, 0.5, 0);
+        for (var candidate : new Vec3[]{
+            anchor,
+            vehicle.position().add(front.scale(ahead)).add(side.scale(-curbSide)).add(0, 0.5, 0),
+            vehicle.position().add(front.scale(-ahead)).add(side.scale(-curbSide)).add(0, 0.8, 0),
+            vehicle.position().add(front.scale(-ahead)).add(side.scale(curbSide)).add(0, 1.5, 0)}) {
+            var eye = candidate.add(0, 1.62, 0);
+            if (vehicle.level().clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE, vehicle)).getType() == HitResult.Type.MISS) {
+                anchor = candidate;
+                break;
+            }
+        }
+        var aim = center.subtract(anchor.add(0, 1.62, 0));
+        yaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
+        pitch = (float) Math.toDegrees(-Math.atan2(aim.y, aim.horizontalDistance()));
+    }
+
+    private void positionSample(Minecraft client, net.minecraft.server.MinecraftServer server) {
+        local.seoultraffic.TrafficClient.probeEnabled(false);
+        if (age < 240 || age % 5 != 0) return;
+        var selected = client.level.getEntitiesOfClass(VehicleEntity.class, client.player.getBoundingBox().inflate(40),
+            car -> targets.contains(key(car))).stream()
+            .min(Comparator.comparingDouble(car -> car.distanceToSqr(client.player))).orElse(null);
+        if (selected == null) {
+            if (fixtureAfter > 0 && age >= fixtureAfter && fixture == null && age - fixtureAttempt > 140) {
+                fixtureAttempt = age;
+                String requested = targets.stream().sorted().findFirst().orElseThrow();
+                server.execute(() -> fixture(server.overworld(), requested));
+            }
+            return;
+        }
+        camera(selected);
+        subjectId = selected.getUUID();
+        samplePositioned = true;
+        nextSample = age + 80;
+        System.out.printf("SOL04_FIXED_SAMPLE kind=%s uuid=%s fixture=%s eye=%s yaw=%.1f pitch=%.1f%n",
+            key(selected), subjectId, subjectId.equals(fixture), anchor.add(0, 1.62, 0), yaw, pitch);
         server.execute(() -> {
             server.tickRateManager().setFrozen(true);
             var player = server.getPlayerList().getPlayers().getFirst();
@@ -259,16 +308,23 @@ public final class TrafficProbe {
             frames.get((int) Math.ceil(n * .95) - 1) / 1e6, server.getAverageTickTimeNanos() / 1e6,
             (runtime.totalMemory() - runtime.freeMemory()) >> 20, sampledTraffic.size(), client.isWindowActive());
         if (!baseline) System.out.println("SOL04_TIMING_RENDERS " + local.seoultraffic.Fleet.measuredRenders());
+        if (fixedSample) shot(client, samplePhase == 0 ? "fixed-stock" : "fixed-blue");
         if (baseline || samplePhase == 1) {
             if (!baseline) local.seoultraffic.Fleet.measure(false);
             sampleStart = 0;
             measured = true;
-            if (!ride) {
+            if (!ride && !fixedSample) {
                 System.out.println("SOL04_PASS timing");
                 client.stop();
             } else {
                 searchStart = age;
-                server.execute(() -> server.overworld().setDayTime(6000L));
+                server.execute(() -> {
+                    server.overworld().setDayTime(6000L);
+                    server.tickRateManager().setFrozen(false);
+                    var player = server.getPlayerList().getPlayers().getFirst();
+                    player.setGameMode(GameType.CREATIVE);
+                    player.teleportTo(server.overworld(), STOP.x, STOP.y, STOP.z, 90F, 0F);
+                });
             }
             return;
         }
@@ -373,7 +429,7 @@ public final class TrafficProbe {
                 double distance = Math.hypot(point[0] - STOP.x, point[1] - STOP.z);
                 if (distance < 12 || distance > 36) continue;
                 var vehicle = VehicleEntity.create(level, area, kind, lane.id, from, 0);
-                if (!level.noCollision(vehicle, vehicle.getBoundingBox())) continue;
+                if (!level.noCollision(vehicle, vehicle.getBoundingBox()) || !levelRoad(vehicle)) continue;
                 vehicle.setUUID(id);
                 if (level.addFreshEntity(vehicle)) {
                     fixture = id;

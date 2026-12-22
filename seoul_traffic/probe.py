@@ -19,10 +19,13 @@ def main():
     parser.add_argument("--baseline", action="store_true", help="Запустить ML без адаптера и Blue Seoul")
     parser.add_argument("--visuals", type=Path, help="Сборка SOL-02 из 243fa7e")
     parser.add_argument("--measure", action="store_true", help="Два интервала по 60 секунд на камере остановки")
+    parser.add_argument("--fixed-sample", action="store_true", help="Зафиксировать штатную сцену для сравнения рендера")
     parser.add_argument("--ride", action="store_true", help="Проверить штатную поездку на такси")
     parser.add_argument("--fixture-after", type=int, default=0,
                         help="Секунды ожидания перед контрольным созданием редкой машины на полосе ML")
     args = parser.parse_args()
+    if args.fixed_sample and (not args.measure or args.baseline or args.ride):
+        parser.error("--fixed-sample требует --measure с активным адаптером")
     if args.ride and (args.baseline or "TAXI" not in args.targets.split(",")):
         parser.error("--ride требует активного адаптера и TAXI в --targets")
     BUILD.mkdir(exist_ok=True)
@@ -79,6 +82,7 @@ def main():
     command = [jbin / "java.exe", "-Xmx4G", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8",
                f"-Dsol04.targets={args.targets}", f"-Dsol04.baseline={str(args.baseline).lower()}",
                f"-Dsol04.measure={str(args.measure).lower()}", f"-Dsol04.ride={str(args.ride).lower()}",
+               f"-Dsol04.fixedSample={str(args.fixed_sample).lower()}",
                f"-Dsol04.fixture={args.fixture_after}", *jvm, ver["mainClass"], "--gameDir", str(work), "--version", profile,
                "--assetsDir", str(base / "assets"), "--assetIndex", "17", "--fml.neoForgeVersion", "21.1.262",
                "--fml.fmlVersion", "4.0.45", "--fml.mcVersion", "1.21.1", "--fml.neoFormVersion", "20240808.144430",

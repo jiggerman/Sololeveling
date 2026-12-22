@@ -8,7 +8,7 @@ record RoadPose(float height, float pitch) {
         if (!(base > 0) || !Double.isFinite(rearHeight) || !Double.isFinite(frontHeight)) return NOMINAL;
         double grade = (frontHeight - rearHeight) / base;
         double lift = rearHeight - rearAxle * grade;
-        if (Math.abs(lift) > 0.55 || Math.abs(grade) > 0.32) return NOMINAL;
+        if (Math.abs(lift) > 0.8 || Math.abs(grade) > 0.48) return NOMINAL;
         return new RoadPose((float) lift, (float) -Math.toDegrees(Math.atan(grade)));
     }
 }

@@ -30,6 +30,8 @@ public final class SelectionCheck {
         require(RoadPose.fit(-1F, 1F, -0.35, -0.35).equals(new RoadPose(-0.35F, -0F)));
         var slope = RoadPose.fit(-1F, 1F, -0.2, 0.2);
         require(Math.abs(slope.height()) < 0.0001F && slope.pitch() < -10F);
+        var ramp = RoadPose.fit(-1F, 1F, 0.05, 0.85);
+        require(Math.abs(ramp.height() - 0.45F) < 0.0001F && ramp.pitch() < -20F);
         require(RoadPose.fit(-1F, 1F, Double.NaN, 0).equals(new RoadPose(0F, 0F)));
         require(RoadPose.fit(-1F, 1F, -1, 1).equals(new RoadPose(0F, 0F)));
         System.out.println("SOL04_SELECTION_AND_ROAD_POSE_PASS");

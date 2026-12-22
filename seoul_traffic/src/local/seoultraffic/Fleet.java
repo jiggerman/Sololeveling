@@ -223,7 +223,7 @@ public final class Fleet {
     }
 
     private static double pavement(VehicleEntity entity, Vec3 point) {
-        var hit = entity.level().clip(new ClipContext(point.add(0, 0.65, 0), point.add(0, -0.65, 0),
+        var hit = entity.level().clip(new ClipContext(point.add(0, 1.05, 0), point.add(0, -1.05, 0),
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
         return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().y : Double.NaN;
     }
