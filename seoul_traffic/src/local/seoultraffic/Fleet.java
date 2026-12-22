@@ -64,6 +64,10 @@ public final class Fleet {
         return count == 0 ? 0 : measuredRenderNanos / (count * 1_000_000.0);
     }
 
+    public static int opaqueBufferBytes() {
+        return OpaqueBuffers.bytes();
+    }
+
     public static void observe(UUID subject) {
         observed = subject;
         observedRenders = 0;
@@ -77,6 +81,11 @@ public final class Fleet {
         MODELS.clear();
         FAILED.clear();
         GEOMETRY.clear();
+        releaseOpaqueBuffers();
+    }
+
+    static void releaseOpaqueBuffers() {
+        OpaqueBuffers.clear();
     }
 
     public static boolean render(VehicleEntity entity, float partialTick, PoseStack stack,
@@ -104,7 +113,7 @@ public final class Fleet {
         var position = new Vector3f();
         var normal = new Vector3f();
         stack.pushPose();
-        try {
+        try (var opaque = new OpaqueBuffers.Batch()) {
             float yaw = entity.getViewYRot(partialTick);
             var road = roadPose(entity, car, partialTick, yaw);
             stack.translate(0, road.height(), 0);
@@ -112,7 +121,7 @@ public final class Fleet {
             stack.mulPose(Axis.XP.rotationDegrees(road.pitch()));
             stack.scale(car.scale(), car.scale(), car.scale());
             stack.translate(-car.centerX(), -car.ground(), -car.centerZ());
-            draw(car.body(), stack, buffers, packedLight, night, brake, false, position, normal);
+            drawOpaque(opaque, car.body(), stack, buffers, packedLight, night, brake, true, position, normal);
             for (var part : car.parts()) {
                 if (part.seat() && cameraDistance > 20 * 20) continue;
                 stack.pushPose();
@@ -132,12 +141,16 @@ public final class Fleet {
                         float angle = (float) Math.toDegrees(distance / (car.scale() * part.wheelRadius()));
                         stack.mulPose(Axis.XP.rotationDegrees(slot.isMirrored ? -angle : angle));
                     }
-                    draw(part.mesh(), stack, buffers, packedLight, night, brake, false, position, normal);
-                    draw(part.mesh(), stack, buffers, packedLight, night, brake, true, position, normal);
+                    drawOpaque(opaque, part.mesh(), stack, buffers, packedLight, night, brake, uniformScale(slot), position, normal);
+                    if (part.mesh().transparent()) {
+                        opaque.close();
+                        draw(part.mesh(), stack, buffers, packedLight, night, brake, true, position, normal);
+                    }
                 } finally {
                     stack.popPose();
                 }
             }
+            opaque.close();
             draw(car.body(), stack, buffers, packedLight, night, brake, true, position, normal);
             if (observed != null && observed.equals(entity.getUUID())) observedRenders++;
             if (measuring) {
@@ -274,7 +287,10 @@ public final class Fleet {
                 }
             }
         }
-        return new Mesh(location, groups, Set.copyOf(headlights), Set.copyOf(brakes));
+        int opaqueVertices = groups.stream().filter(group -> !group.isTranslucent)
+            .mapToInt(group -> group.vertices.limit() / 8).sum();
+        return new Mesh(location, groups, Set.copyOf(headlights), Set.copyOf(brakes), opaqueVertices,
+            groups.stream().anyMatch(group -> group.isTranslucent));
     }
 
     private static float[] bounds(Mesh mesh) {
@@ -290,6 +306,20 @@ public final class Fleet {
             }
         }
         return limits;
+    }
+
+    private static boolean uniformScale(JSONPartDefinition slot) {
+        var scale = slot.partScale;
+        return scale == null || (scale.x == scale.y && scale.y == scale.z && scale.x > 0);
+    }
+
+    private static void drawOpaque(OpaqueBuffers.Batch batch, Mesh mesh, PoseStack stack, MultiBufferSource buffers,
+                                   int packedLight,
+                                   boolean night, boolean brake, boolean canCache, Vector3f position, Vector3f normal) {
+        if (!canCache || !batch.draw(mesh, stack.last(), packedLight, night, brake)) {
+            batch.close();
+            draw(mesh, stack, buffers, packedLight, night, brake, false, position, normal);
+        }
     }
 
     private static void draw(Mesh mesh, PoseStack stack, MultiBufferSource buffers, int packedLight,
@@ -328,8 +358,8 @@ public final class Fleet {
         }
     }
 
-    private record Mesh(ResourceLocation texture, List<RenderableVertices> geometry,
-                        Set<String> headlights, Set<String> brakes) {}
+    record Mesh(ResourceLocation texture, List<RenderableVertices> geometry,
+                        Set<String> headlights, Set<String> brakes, int opaqueVertices, boolean transparent) {}
     private record PlacedPart(Mesh mesh, JSONPartDefinition slot, float wheelRadius, boolean seat) {}
     private record VehicleModel(Mesh body, List<PlacedPart> parts, float scale, float centerX,
                                 float ground, float centerZ, float rearAxle, float frontAxle) {}

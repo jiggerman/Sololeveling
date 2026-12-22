@@ -308,8 +308,9 @@ public final class TrafficProbe {
             frames.get((int) Math.ceil(n * .95) - 1) / 1e6, server.getAverageTickTimeNanos() / 1e6,
             (runtime.totalMemory() - runtime.freeMemory()) >> 20, sampledTraffic.size(), client.isWindowActive());
         if (!baseline) {
-            System.out.printf(Locale.ROOT, "SOL04_TIMING_RENDERS %s mean_cpu_ms=%.3f%n",
-                local.seoultraffic.Fleet.measuredRenders(), local.seoultraffic.Fleet.meanRenderMs());
+            System.out.printf(Locale.ROOT, "SOL04_TIMING_RENDERS %s mean_cpu_ms=%.3f opaque_mib=%.2f%n",
+                local.seoultraffic.Fleet.measuredRenders(), local.seoultraffic.Fleet.meanRenderMs(),
+                local.seoultraffic.Fleet.opaqueBufferBytes() / 1048576.0);
         }
         if (fixedSample) shot(client, samplePhase == 0 ? "fixed-stock" : "fixed-blue");
         if (baseline || samplePhase == 1) {
@@ -433,6 +434,8 @@ public final class TrafficProbe {
                 if (distance < 12 || distance > 36) continue;
                 var vehicle = VehicleEntity.create(level, area, kind, lane.id, from, 0);
                 if (!level.noCollision(vehicle, vehicle.getBoundingBox()) || !levelRoad(vehicle)) continue;
+                if (fixedSample && !samplePositioned && age < 1400 && !level.getEntitiesOfClass(VehicleEntity.class,
+                    vehicle.getBoundingBox().inflate(32)).isEmpty()) return;
                 vehicle.setUUID(id);
                 if (level.addFreshEntity(vehicle)) {
                     fixture = id;

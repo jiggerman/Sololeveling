@@ -8,6 +8,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.level.Level;
@@ -17,6 +18,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
@@ -32,6 +34,8 @@ public final class TrafficClient {
     private static MethodHandle visualsBrake;
     private static boolean probeActive = true;
     private static volatile LocalSeoul localSeoul;
+    private static ClientLevel lastLevel;
+    private static boolean lastEnabled;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -56,9 +60,18 @@ public final class TrafficClient {
                 }
             }
             bus.addListener(TrafficClient::registerReload);
+            NeoForge.EVENT_BUS.addListener(TrafficClient::clientTick);
             NeoForge.EVENT_BUS.addListener(TrafficClient::localServerStarted);
             NeoForge.EVENT_BUS.addListener(TrafficClient::localServerStopped);
         }
+    }
+
+    private static void clientTick(ClientTickEvent.Post event) {
+        var level = Minecraft.getInstance().level;
+        boolean active = enabled();
+        if (lastLevel != level || (lastEnabled && !active)) Fleet.releaseOpaqueBuffers();
+        lastLevel = level;
+        lastEnabled = active;
     }
 
     private static void localServerStarted(ServerStartedEvent event) {
