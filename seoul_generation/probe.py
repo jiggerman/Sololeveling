@@ -61,7 +61,7 @@ def fresh_run(args):
     return work
 
 
-def launch(work, args):
+def client_command(work, args):
     natives = [dependency(item) for item in ver["libraries"]
                if item["name"].endswith(":natives-windows") and dependency(item).exists()]
     for path in natives:
@@ -106,7 +106,7 @@ def launch(work, args):
         "camera": args.camera or "",
         "stay": str(args.stay).lower(),
     }
-    command = [
+    return [
         jbin / "java.exe", "-Xmx3200m", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
         *(f"-Dseouldiagnostic.{name}={value}" for name, value in properties.items()), *jvm, ver["mainClass"],
         "--gameDir", str(work), "--version", profile, "--assetsDir", str(base / "assets"), "--assetIndex", "17",
@@ -115,23 +115,28 @@ def launch(work, args):
         "--username", "SeoulTest", "--uuid", "acbe207c-5508-4358-bdce-19afbcca09ac", "--accessToken", "0",
         "--width", "1024", "--height", "640",
     ]
+
+
+def launch(work, args, *, timeout=None, omit_prefixes=("SEOUL_CHUNK ",)):
+    command = client_command(work, args)
     logfile = work / "test.log"
     exit_code = None
+    limit = timeout if timeout is not None else (None if args.stay else 360)
     try:
         with logfile.open("wb") as stream:
             exit_code = subprocess.run(command, cwd=work, stdout=stream, stderr=subprocess.STDOUT,
-                                       timeout=None if args.stay else 360).returncode
+                                       timeout=limit).returncode
     except subprocess.TimeoutExpired:
         pass
     log = logfile.read_text("utf8", errors="replace")
     report = "\n".join(line for line in log.splitlines() if line.startswith("SEOUL_"))
     (work / "report.txt").write_text(report + "\n", "utf8")
-    print("\n".join(line for line in report.splitlines() if not line.startswith("SEOUL_CHUNK ")))
+    print("\n".join(line for line in report.splitlines() if not line.startswith(omit_prefixes)))
     stage = "reload" if args.reopen else "fresh"
     screenshot = work / "screenshots" / f"seoul-{stage}.png"
     photographed = not args.camera or ("SEOUL_CAMERA_READY " in report and screenshot.is_file())
     if exit_code is None:
-        raise RuntimeError(f"Клиент не завершился за 360 секунд. Отчёт и журнал сохранены: {work}")
+        raise RuntimeError(f"Клиент не завершился за {limit} секунд. Отчёт и журнал сохранены: {work}")
     if exit_code or "SEOUL_SAMPLE_PASS " not in report or not photographed:
         print(log[-5500:])
         raise RuntimeError(f"Проба не завершилась успешно ({exit_code}): {logfile}")

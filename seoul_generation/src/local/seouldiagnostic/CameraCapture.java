@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -21,6 +22,10 @@ final class CameraCapture {
     static final int READY_TICKS = 40;
     private static final int TIMEOUT_TICKS = 1800;
     private final String arguments;
+    private final String filename;
+    private final int dayTime;
+    private final boolean rain;
+    private final boolean batch;
     private int waited;
     private int stable;
     private boolean capturing;
@@ -28,7 +33,20 @@ final class CameraCapture {
     private volatile Scene scene;
 
     CameraCapture(String arguments) {
+        this(arguments, "seoul-" + (Boolean.getBoolean("seouldiagnostic.reload") ? "reload" : "fresh") + ".png",
+            6000, false, false);
+    }
+
+    CameraCapture(String arguments, String filename, int dayTime, boolean rain) {
+        this(arguments, filename, dayTime, rain, true);
+    }
+
+    private CameraCapture(String arguments, String filename, int dayTime, boolean rain, boolean batch) {
         this.arguments = arguments;
+        this.filename = filename;
+        this.dayTime = dayTime;
+        this.rain = rain;
+        this.batch = batch;
     }
 
     boolean requested() {
@@ -37,7 +55,12 @@ final class CameraCapture {
 
     boolean tick(Minecraft client) {
         if (capturing) return pictureSaved;
-        if (++waited == 1) {
+        if (batch) {
+            client.mouseHandler.releaseMouse();
+            KeyMapping.releaseAll();
+        }
+        ++waited;
+        if (waited == 1 || batch && waited == 100 && !positionMatches(client, scene)) {
             var server = client.getSingleplayerServer();
             if (server == null) throw new IllegalStateException("Expected an integrated test server");
             client.options.hideGui = true;
@@ -49,10 +72,7 @@ final class CameraCapture {
 
         var target = scene;
         if (target != null) {
-            var view = client.gameRenderer.getMainCamera();
-            boolean cameraReady = view.getPosition().distanceToSqr(target.eye()) < 0.04
-                && Math.abs(Mth.wrapDegrees(view.getYRot() - target.yaw())) < 0.1
-                && Math.abs(view.getXRot() - target.pitch()) < 0.1;
+            boolean cameraReady = positionMatches(client, target);
             int ready = 0;
             int present = 0;
             int states = 0;
@@ -67,11 +87,16 @@ final class CameraCapture {
             }
             boolean queueEmpty = client.levelRenderer.getSectionRenderDispatcher().isQueueEmpty();
             stable = nextStableTicks(stable, cameraReady, ready, target.hits().size(), queueEmpty);
-            if (stable == READY_TICKS) {
+            if (stable >= READY_TICKS && (!batch || dayTime != 15400 || waited >= 320)) {
                 capture(client, target);
             } else if (waited % 100 == 0 || waited == TIMEOUT_TICKS) {
                 System.out.printf("SEOUL_CAMERA_WAIT ticks=%d position=%s visible=%d/%d present=%d matching=%d queue_empty=%s%n",
                     waited, cameraReady, ready, target.hits().size(), present, states, queueEmpty);
+                if (batch && !cameraReady) {
+                    var view = client.gameRenderer.getMainCamera();
+                    System.out.printf("SEOUL_CAMERA_VIEW %s %f %f expected=%s %f %f%n", view.getPosition(),
+                        view.getYRot(), view.getXRot(), target.eye(), target.yaw(), target.pitch());
+                }
             }
         }
         if (!capturing && waited >= TIMEOUT_TICKS) {
@@ -82,6 +107,14 @@ final class CameraCapture {
         return false;
     }
 
+    private static boolean positionMatches(Minecraft client, Scene target) {
+        if (target == null) return false;
+        var view = client.gameRenderer.getMainCamera();
+        return view.getPosition().distanceToSqr(target.eye()) < 0.04
+            && Math.abs(Mth.wrapDegrees(view.getYRot() - target.yaw())) < 0.1
+            && Math.abs(view.getXRot() - target.pitch()) < 0.1;
+    }
+
     static int nextStableTicks(int streak, boolean position, int ready, int total, boolean queueEmpty) {
         return position && total > 0 && ready == total && queueEmpty ? streak + 1 : 0;
     }
@@ -89,8 +122,8 @@ final class CameraCapture {
     private void prepare(MinecraftServer server, int fov, double aspect, double distance) {
         var player = server.getPlayerList().getPlayers().getFirst();
         var level = server.overworld();
-        level.setDayTime(6000);
-        level.setWeatherParameters(6000, 0, false, false);
+        level.setDayTime(dayTime);
+        level.setWeatherParameters(rain ? 0 : 6000, rain ? 6000 : 0, rain, false);
         player.setGameMode(GameType.SPECTATOR);
         var values = arguments.split(",");
         float yaw = Float.parseFloat(values[3]);
@@ -128,8 +161,6 @@ final class CameraCapture {
             System.out.printf("SEOUL_VISIBLE_BLOCK xyz=[%s] server=%s client=%s compiled=true%n",
                 hit.pos().toShortString(), hit.state(), client.level.getBlockState(hit.pos()));
         }
-        String stage = Boolean.getBoolean("seouldiagnostic.reload") ? "reload" : "fresh";
-        String filename = "seoul-" + stage + ".png";
         int width = client.getMainRenderTarget().width;
         int height = client.getMainRenderTarget().height;
         Screenshot.grab(client.gameDirectory, filename, client.getMainRenderTarget(), result -> {
