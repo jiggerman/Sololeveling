@@ -3,6 +3,6 @@
   "minVersion": "0.8.7",
   "package": "local.seoulfacades.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["SeoulNetPieceMixin", "CityPainterMixin", "SeoulQuartersMixin", "DistrictPainterMixin"],
+  "mixins": ["SeoulNetPieceMixin", "CityPainterMixin", "SeoulQuartersMixin", "DistrictPainterMixin", "SeoulGroundMixin", "GreenPainterMixin"],
   "injectors": {"defaultRequire": 1}
 }

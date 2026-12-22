@@ -28,6 +28,7 @@ public final class SeoulFacades {
     private static final ResourceLocation KOREA = ResourceLocation.parse("monarchslegacy:korea");
     private static final int FACADES_VERSION = 1;
     private static final int PAVING_VERSION = 2;
+    private static final int OUTDOOR_VERSION = 3;
     private static final String DATA_NAME = "seoulfacades_rules";
     private static final Map<ServerLevel, Integer> ENABLED = new ConcurrentHashMap<>();
     private final ModConfigSpec.BooleanValue enableForNewWorld;
@@ -38,7 +39,7 @@ public final class SeoulFacades {
         var config = new ModConfigSpec.Builder();
         enableForNewWorld = config.comment("Облицовка при создании мира Сеул. Версия правил сохраняется в мире.")
             .define("facadesForNewWorlds", true);
-        paveNewWorld = config.comment("Новое покрытие улиц при создании мира с включённой облицовкой.")
+        paveNewWorld = config.comment("Новое покрытие улиц, дворов и площадей при создании мира с облицовкой.")
             .define("pavingForNewWorlds", true);
         container.registerConfig(ModConfig.Type.COMMON, config.build());
         NeoForge.EVENT_BUS.addListener(this::onLoad);
@@ -52,16 +53,16 @@ public final class SeoulFacades {
         var rules = storage.get(WorldRules.FACTORY, DATA_NAME);
         boolean initialized = level.getServer().getWorldData().overworldData().isInitialized();
         if (rules == null && !initialized && enableForNewWorld.get()) {
-            rules = new WorldRules(paveNewWorld.get() ? PAVING_VERSION : FACADES_VERSION);
+            rules = new WorldRules(paveNewWorld.get() ? OUTDOOR_VERSION : FACADES_VERSION);
             rules.setDirty();
             storage.set(DATA_NAME, rules);
             storage.save();
         }
         LOGGER.info("SOL-03: seed={}, initialized={}, rules={}", level.getSeed(), initialized,
             rules == null ? 0 : rules.version);
-        if (rules != null && (rules.version == FACADES_VERSION || rules.version == PAVING_VERSION)) {
+        if (rules != null && (rules.version == FACADES_VERSION || pavingEnabled(rules.version))) {
             FacadePalette.validate();
-            if (rules.version == PAVING_VERSION) StreetPaving.validate();
+            if (pavingEnabled(rules.version)) StreetPaving.validate();
             ENABLED.put(level, rules.version);
         }
     }
@@ -75,7 +76,11 @@ public final class SeoulFacades {
     }
 
     static boolean pavingEnabled(int version) {
-        return version == PAVING_VERSION;
+        return version == PAVING_VERSION || outdoorEnabled(version);
+    }
+
+    static boolean outdoorEnabled(int version) {
+        return version == OUTDOOR_VERSION;
     }
 
     private static boolean isSeoul(ChunkGenerator generator) {

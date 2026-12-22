@@ -292,6 +292,10 @@ final class StreetPaving {
         };
     }
 
+    static BlockState pedestrianSurface(BlockState source, Walk walk) {
+        return replace(source, walk.material, Direction.NORTH);
+    }
+
     static final class Plan {
         private final Map<Integer, List<Frontage>> frontages;
         private final Map<Long, Direction> arrows;

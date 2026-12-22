@@ -2,11 +2,14 @@ package local.seoulfacades;
 
 import com.monarchslegacy.worldgen.city.Canvas;
 import com.monarchslegacy.worldgen.city.Frame;
+import com.monarchslegacy.worldgen.city.net.BlockFiller;
 import com.monarchslegacy.worldgen.city.net.CityLayout;
 import com.monarchslegacy.worldgen.city.net.Parcel;
 import com.monarchslegacy.worldgen.city.net.Sample;
 import com.monarchslegacy.worldgen.city.net.StreetStyle;
+import com.monarchslegacy.worldgen.city.seoul.SeoulKeys;
 import com.monarchslegacy.worldgen.city.seoul.fill.SeoulQuarters;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +44,7 @@ public final class FacadePaint {
         }
         var previous = CURRENT.get();
         CURRENT.set(new Pass(level.getSeed(), level.getMinBuildHeight(), level.getMaxBuildHeight(),
-            chunk, bounds, piece, SeoulFacades.pavingEnabled(version)));
+            chunk, bounds, piece, version));
         try {
             paint.run();
         } finally {
@@ -54,15 +57,44 @@ public final class FacadePaint {
                                          BlockState original) {
         var pass = CURRENT.get();
         if (pass == null || !pass.paving || !"seoul".equals(layout.id())
-                || !StreetPaving.eligible(style, sample, original) || !pass.contains(x, sample.y(), z)) return original;
+                || !pass.contains(x, sample.y(), z)) return original;
+        if (pass.outdoor && OutdoorPaving.square(sample, original)) {
+            var walk = OutdoorPaving.palette(layout.quarterAt(x, z).orElse(""));
+            return outdoorSurface(pass, "PLAZA", walk, x, sample.y(), z, original);
+        }
+        if (!StreetPaving.eligible(style, sample, original)) return original;
         if (pass.streets == null) pass.streets = quarters(layout).streets(layout);
         BlockState state = StreetPaving.surface(pass.streets, layout, style, sample, x, z, original);
         if (AUDIT && state != original) {
             String role = sample.kind() + (sample.edge() == null ? "" : "/" + sample.edge().kind());
-            System.out.printf("SEOUL_PAVING\t%d\t%s\t%d,%d,%d\t%s\t%s%n", pass.seed, role,
-                x, sample.y(), z, original, state);
+            auditSurface(pass, role, x, sample.y(), z, original, state);
         }
         return state;
+    }
+
+    public static BlockState outdoorGround(BlockFiller.Ctx context, boolean plaza, int x, int y, int z,
+                                           BlockState original) {
+        var pass = CURRENT.get();
+        if (pass == null || !pass.outdoor || !pass.contains(x, y, z) || !context.inWindow(x, z)
+                || !OutdoorPaving.stonePaving(original)) return original;
+        var layout = context.layout();
+        if (!"seoul".equals(layout.id())) return original;
+        var buildings = plaza ? List.<SeoulQuarters.Placed>of()
+            : quarters(layout).plotsByIslet.getOrDefault(context.id(), List.of());
+        if (!OutdoorPaving.openGround(layout, context.id(), x, y, z, buildings)) return original;
+        return outdoorSurface(pass, plaza ? "PLAZA/ISLET" : "COURTYARD", OutdoorPaving.palette(context.quarter()),
+            x, y, z, original);
+    }
+
+    private static BlockState outdoorSurface(Pass pass, String role, StreetPaving.Walk walk,
+                                              int x, int y, int z, BlockState original) {
+        var state = StreetPaving.pedestrianSurface(original, walk);
+        if (AUDIT && state != original) auditSurface(pass, role, x, y, z, original, state);
+        return state;
+    }
+
+    private static void auditSurface(Pass pass, String role, int x, int y, int z, BlockState from, BlockState to) {
+        System.out.printf("SEOUL_PAVING\t%d\t%s\t%d,%d,%d\t%s\t%s%n", pass.seed, role, x, y, z, from, to);
     }
 
     public static void parcel(CityLayout layout, Canvas canvas, Frame frame, Runnable emit) {
@@ -77,6 +109,16 @@ public final class FacadePaint {
         for (Parcel parcel : layout.parcels()) {
             if (parcel.x() != x || parcel.z() != z || parcel.front() != frame.front()
                     || parcel.width() != frame.width() || parcel.depth() != frame.depth()) continue;
+            if (pass.outdoor && "seoul".equals(layout.id()) && SeoulKeys.ASSOCIATION_PLAZA.equals(parcel.key())) {
+                var previous = pass.associationPlaza;
+                pass.associationPlaza = canvas;
+                try {
+                    emit.run();
+                } finally {
+                    pass.associationPlaza = previous;
+                }
+                return;
+            }
             Use use = FacadeRules.landmark(parcel.key());
             if (use != null) building = new Building(parcel.key(), parcel.key(), use, x, z, List.of());
             break;
@@ -103,7 +145,9 @@ public final class FacadePaint {
     private static QuarterPlan survey(CityLayout layout) {
         var plots = List.copyOf(SeoulQuarters.audit(layout));
         var buildings = new HashMap<Plot, Building>();
+        var plotsByIslet = new HashMap<String, List<SeoulQuarters.Placed>>();
         for (var placed : plots) {
+            plotsByIslet.computeIfAbsent(placed.islet(), ignored -> new ArrayList<>()).add(placed);
             String type = placed.building().split("/", 2)[0];
             String quarter = layout.islet(placed.islet()).map(CityLayout.Islet::quarter).orElse("");
             Use use = FacadeRules.building(type, quarter);
@@ -112,7 +156,8 @@ public final class FacadePaint {
             var plot = new Plot(placed.islet(), placed.x(), placed.z(), placed.front());
             buildings.put(plot, new Building(key, type, use, placed.x(), placed.z(), placed.shops()));
         }
-        return new QuarterPlan(Map.copyOf(buildings), plots);
+        plotsByIslet.replaceAll((islet, entries) -> List.copyOf(entries));
+        return new QuarterPlan(Map.copyOf(buildings), plots, Map.copyOf(plotsByIslet));
     }
 
     private static void emit(Pass pass, Building building, Canvas canvas, Runnable emit) {
@@ -133,6 +178,19 @@ public final class FacadePaint {
     public static void column(Canvas canvas, int u, int v, Canvas.CellVisitor visitor,
                               Frame frame, int originX, int originZ, int baseY) {
         var pass = CURRENT.get();
+        if (pass != null && pass.associationPlaza == canvas) {
+            int x = originX + frame.x(u, v), z = originZ + frame.z(u, v);
+            canvas.column(u, v, (localX, y, localZ, source) -> {
+                BlockState target = source;
+                if (pass.contains(x, baseY + y, z)
+                        && OutdoorPaving.associationPath(SeoulKeys.ASSOCIATION_PLAZA, canvas, localX, y, localZ, source)) {
+                    target = outdoorSurface(pass, "PLAZA/ASSOCIATION", StreetPaving.Walk.BUSINESS,
+                        x, baseY + y, z, source);
+                }
+                visitor.visit(localX, y, localZ, target);
+            });
+            return;
+        }
         if (pass == null || pass.facade == null || pass.facade.canvas != canvas || !pass.facade.nearEdge(u, v)) {
             canvas.column(u, v, visitor);
             return;
@@ -185,11 +243,14 @@ public final class FacadePaint {
     private static final class QuarterPlan {
         final Map<Plot, Building> buildings;
         final List<SeoulQuarters.Placed> plots;
+        final Map<String, List<SeoulQuarters.Placed>> plotsByIslet;
         private StreetPaving.Plan streets;
 
-        QuarterPlan(Map<Plot, Building> buildings, List<SeoulQuarters.Placed> plots) {
+        QuarterPlan(Map<Plot, Building> buildings, List<SeoulQuarters.Placed> plots,
+                    Map<String, List<SeoulQuarters.Placed>> plotsByIslet) {
             this.buildings = buildings;
             this.plots = plots;
+            this.plotsByIslet = plotsByIslet;
         }
 
         synchronized StreetPaving.Plan streets(CityLayout layout) {
@@ -284,17 +345,20 @@ public final class FacadePaint {
         final BoundingBox clip;
         final BoundingBox piece;
         final boolean paving;
+        final boolean outdoor;
         StreetPaving.Plan streets;
         Facade facade;
+        Canvas associationPlaza;
 
-        Pass(long seed, int minY, int maxY, ChunkPos chunk, BoundingBox clip, BoundingBox piece, boolean paving) {
+        Pass(long seed, int minY, int maxY, ChunkPos chunk, BoundingBox clip, BoundingBox piece, int version) {
             this.seed = seed;
             this.minY = minY;
             this.maxY = maxY;
             this.chunk = chunk;
             this.clip = clip;
             this.piece = piece;
-            this.paving = paving;
+            this.paving = SeoulFacades.pavingEnabled(version);
+            this.outdoor = SeoulFacades.outdoorEnabled(version);
         }
 
         boolean contains(int x, int y, int z) {
