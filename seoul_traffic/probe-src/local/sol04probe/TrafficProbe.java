@@ -307,7 +307,10 @@ public final class TrafficProbe {
             samplePhase == 0 ? "stock" : "blue", n, 1e9 / frames.get(n / 2),
             frames.get((int) Math.ceil(n * .95) - 1) / 1e6, server.getAverageTickTimeNanos() / 1e6,
             (runtime.totalMemory() - runtime.freeMemory()) >> 20, sampledTraffic.size(), client.isWindowActive());
-        if (!baseline) System.out.println("SOL04_TIMING_RENDERS " + local.seoultraffic.Fleet.measuredRenders());
+        if (!baseline) {
+            System.out.printf(Locale.ROOT, "SOL04_TIMING_RENDERS %s mean_cpu_ms=%.3f%n",
+                local.seoultraffic.Fleet.measuredRenders(), local.seoultraffic.Fleet.meanRenderMs());
+        }
         if (fixedSample) shot(client, samplePhase == 0 ? "fixed-stock" : "fixed-blue");
         if (baseline || samplePhase == 1) {
             if (!baseline) local.seoultraffic.Fleet.measure(false);

@@ -31,6 +31,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 
 public final class Fleet {
@@ -42,6 +43,7 @@ public final class Fleet {
 
     private static final Map<TrafficSelection, Integer> BENCH_RENDERS = new EnumMap<>(TrafficSelection.class);
     private static boolean measuring;
+    private static long measuredRenderNanos;
     private static UUID observed;
     private static int observedRenders;
 
@@ -49,11 +51,17 @@ public final class Fleet {
 
     public static void measure(boolean enabled) {
         BENCH_RENDERS.clear();
+        measuredRenderNanos = 0;
         measuring = enabled;
     }
 
     public static Map<TrafficSelection, Integer> measuredRenders() {
         return Map.copyOf(BENCH_RENDERS);
+    }
+
+    public static double meanRenderMs() {
+        int count = BENCH_RENDERS.values().stream().mapToInt(Integer::intValue).sum();
+        return count == 0 ? 0 : measuredRenderNanos / (count * 1_000_000.0);
     }
 
     public static void observe(UUID subject) {
@@ -73,8 +81,10 @@ public final class Fleet {
 
     public static boolean render(VehicleEntity entity, float partialTick, PoseStack stack,
                                  MultiBufferSource buffers, int packedLight) {
-        if (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(
-            entity.getX(), entity.getY(), entity.getZ()) > 36 * 36) return false;
+        double cameraDistance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(
+            entity.getX(), entity.getY(), entity.getZ());
+        if (cameraDistance > 36 * 36) return false;
+        long began = measuring ? System.nanoTime() : 0;
 
         var selection = TrafficSelection.select(entity.kind().name(), entity.getUUID());
         if (selection == null || FAILED.contains(selection)) return false;
@@ -91,6 +101,8 @@ public final class Fleet {
         float distance = entity.travelled(partialTick);
         boolean brake = TrafficClient.brakeLights(entity, night);
 
+        var position = new Vector3f();
+        var normal = new Vector3f();
         stack.pushPose();
         try {
             float yaw = entity.getViewYRot(partialTick);
@@ -100,8 +112,9 @@ public final class Fleet {
             stack.mulPose(Axis.XP.rotationDegrees(road.pitch()));
             stack.scale(car.scale(), car.scale(), car.scale());
             stack.translate(-car.centerX(), -car.ground(), -car.centerZ());
-            draw(car.body(), stack, buffers, packedLight, night, brake, false);
+            draw(car.body(), stack, buffers, packedLight, night, brake, false, position, normal);
             for (var part : car.parts()) {
+                if (part.seat() && cameraDistance > 20 * 20) continue;
                 stack.pushPose();
                 try {
                     var slot = part.slot();
@@ -119,15 +132,18 @@ public final class Fleet {
                         float angle = (float) Math.toDegrees(distance / (car.scale() * part.wheelRadius()));
                         stack.mulPose(Axis.XP.rotationDegrees(slot.isMirrored ? -angle : angle));
                     }
-                    draw(part.mesh(), stack, buffers, packedLight, night, brake, false);
-                    draw(part.mesh(), stack, buffers, packedLight, night, brake, true);
+                    draw(part.mesh(), stack, buffers, packedLight, night, brake, false, position, normal);
+                    draw(part.mesh(), stack, buffers, packedLight, night, brake, true, position, normal);
                 } finally {
                     stack.popPose();
                 }
             }
-            draw(car.body(), stack, buffers, packedLight, night, brake, true);
+            draw(car.body(), stack, buffers, packedLight, night, brake, true, position, normal);
             if (observed != null && observed.equals(entity.getUUID())) observedRenders++;
-            if (measuring) BENCH_RENDERS.merge(selection, 1, Integer::sum);
+            if (measuring) {
+                BENCH_RENDERS.merge(selection, 1, Integer::sum);
+                measuredRenderNanos += System.nanoTime() - began;
+            }
         } catch (RuntimeException | LinkageError error) {
             fail(selection, error);
         } finally {
@@ -182,7 +198,8 @@ public final class Fleet {
                 frontAxle = Math.max(frontAxle, (float) slot.pos.z);
                 wheels++;
             }
-            parts.add(new PlacedPart(mesh, slot, radius));
+            boolean seat = slot.types != null && slot.types.stream().anyMatch(type -> type.startsWith("seat"));
+            parts.add(new PlacedPart(mesh, slot, radius, seat));
         }
         if (wheels != key.wheels) throw new IllegalStateException("Incorrect wheel count " + wheels);
 
@@ -276,7 +293,7 @@ public final class Fleet {
     }
 
     private static void draw(Mesh mesh, PoseStack stack, MultiBufferSource buffers, int packedLight,
-                             boolean night, boolean brake, boolean transparent) {
+                             boolean night, boolean brake, boolean transparent, Vector3f position, Vector3f normal) {
         var pose = stack.last();
         VertexConsumer out = null;
         for (var group : mesh.geometry()) {
@@ -289,24 +306,31 @@ public final class Fleet {
                 || (night && mesh.headlights().contains(group.name));
             int light = lit ? LightTexture.FULL_BRIGHT : packedLight;
             for (int index = 0; index < group.vertices.limit(); index += 24) {
-                vertex(out, pose, group, index, light);
-                vertex(out, pose, group, index + 8, light);
-                vertex(out, pose, group, index + 16, light);
-                vertex(out, pose, group, index + 16, light);
+                vertex(out, pose, group, index, light, position, normal, false);
+                vertex(out, pose, group, index + 8, light, position, normal, false);
+                vertex(out, pose, group, index + 16, light, position, normal, true);
             }
         }
     }
 
-    private static void vertex(VertexConsumer out, PoseStack.Pose pose, RenderableVertices group, int i, int light) {
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose, RenderableVertices group, int i, int light,
+                               Vector3f position, Vector3f normal, boolean repeat) {
         var v = group.vertices;
-        out.addVertex(pose, v.get(i + 5), v.get(i + 6), v.get(i + 7))
-            .setColor(-1).setUv(v.get(i + 3), v.get(i + 4)).setOverlay(OverlayTexture.NO_OVERLAY)
-            .setLight(light).setNormal(pose, v.get(i), v.get(i + 1), v.get(i + 2));
+        pose.pose().transformPosition(v.get(i + 5), v.get(i + 6), v.get(i + 7), position);
+        pose.transformNormal(v.get(i), v.get(i + 1), v.get(i + 2), normal);
+        float u = v.get(i + 3);
+        float uvY = v.get(i + 4);
+        out.addVertex(position.x, position.y, position.z, -1, u, uvY, OverlayTexture.NO_OVERLAY, light,
+            normal.x, normal.y, normal.z);
+        if (repeat) {
+            out.addVertex(position.x, position.y, position.z, -1, u, uvY, OverlayTexture.NO_OVERLAY, light,
+                normal.x, normal.y, normal.z);
+        }
     }
 
     private record Mesh(ResourceLocation texture, List<RenderableVertices> geometry,
                         Set<String> headlights, Set<String> brakes) {}
-    private record PlacedPart(Mesh mesh, JSONPartDefinition slot, float wheelRadius) {}
+    private record PlacedPart(Mesh mesh, JSONPartDefinition slot, float wheelRadius, boolean seat) {}
     private record VehicleModel(Mesh body, List<PlacedPart> parts, float scale, float centerX,
                                 float ground, float centerZ, float rearAxle, float frontAxle) {}
 }
