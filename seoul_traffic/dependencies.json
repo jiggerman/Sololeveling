@@ -1,0 +1,23 @@
+[
+  {
+    "mod": "mts",
+    "version": "25.0.0",
+    "versionId": "pape86EI",
+    "fileId": "aHvKjdi8",
+    "side": "client and server",
+    "filename": "Immersive-Vehicles-1.21.1-25.0.0.jar",
+    "url": "https://cdn.modrinth.com/data/BCzBuhJ5/versions/pape86EI/Immersive-Vehicles-1.21.1-25.0.0.jar",
+    "sha512": "c9ca52a73b954a59343f7f56e906beeb7c71dbb81b09599a7fefa039baffc2c52a917ff609157aaa22b0f6773f1ee5916c7c9e70dc1e301f1fb38e650ee52fd5"
+  },
+  {
+    "mod": "blue_seoul_vehicles",
+    "version": "6.2",
+    "versionId": "MGaJ0PxD",
+    "fileId": "sw670jQK",
+    "side": "client",
+    "requires": "pape86EI",
+    "filename": "blueseoul_narae_v6.2.jar",
+    "url": "https://cdn.modrinth.com/data/dSwcyTFD/versions/MGaJ0PxD/blueseoul_narae_v6.2.jar",
+    "sha512": "42f22efde0ee4d9f4859a82ce79f4d3701b98059137decdbe518ed4e3865287ce17bbd6e47b4a047d71a048b62feeb81a9bc3844e9e60932286f32dfe2defc62"
+  }
+]
