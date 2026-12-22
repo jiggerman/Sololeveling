@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "connectedglass:clear_glass", "connectedglass:clear_glass_pane",
+    "connectedglass:borderless_glass_light_blue", "connectedglass:borderless_glass_light_blue_pane",
+    "connectedglass:borderless_glass_cyan", "connectedglass:borderless_glass_cyan_pane",
+    "connectedglass:borderless_glass_light_gray", "connectedglass:borderless_glass_light_gray_pane",
+    "connectedglass:borderless_glass_gray", "connectedglass:borderless_glass_gray_pane"
+  ]
+}

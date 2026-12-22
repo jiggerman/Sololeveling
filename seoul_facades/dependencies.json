@@ -1,0 +1,84 @@
+{
+  "minecraft": "1.21.1",
+  "loader": "neoforge",
+  "neoforge": "21.1.262",
+  "files": [
+    {
+      "mod": "urbanforma_neo",
+      "version": "0.21",
+      "modrinth": "Wl15VN7b",
+      "side": "both",
+      "file": "urbanforma_neo-0.21.jar",
+      "url": "https://cdn.modrinth.com/data/Rx95Nblg/versions/Wl15VN7b/urbanforma_neo-0.21.jar",
+      "sha512": "f4f3d1d4286590fb80c649fbbf02aa5a08b881fe86ed742722099513da80464891403a5fd036b9996f947280aa136dff2ae61247e411ff320656fbc26c05b89a",
+      "size": 17569382,
+      "jar_license": "MIT"
+    },
+    {
+      "mod": "resourcefullib",
+      "version": "3.0.12",
+      "modrinth": "x99nCLTm",
+      "side": "both",
+      "file": "resourcefullib-neoforge-1.21-3.0.12.jar",
+      "url": "https://cdn.modrinth.com/data/G1hIVOrD/versions/x99nCLTm/resourcefullib-neoforge-1.21-3.0.12.jar",
+      "sha512": "a9d20e345faa9bcb297bd95ac9524205834804d1bb13518397dd4f7f62b352b08c3339ee7f7870d3669078ceeb33d5c31ea527aecce4b31d62ec1ff7d8b562c8",
+      "size": 484332,
+      "jar_license": "MIT"
+    },
+    {
+      "mod": "athena",
+      "version": "4.0.6",
+      "modrinth": "dJgL278E",
+      "side": "client",
+      "file": "athena-neoforge-1.21.1-4.0.6.jar",
+      "url": "https://cdn.modrinth.com/data/b1ZV3DIJ/versions/dJgL278E/athena-neoforge-1.21.1-4.0.6.jar",
+      "sha512": "ab40a306a26ce834daae921a1e87768cd2538a4bfe27a4480f97af854084cc334e7416b1bd0b7583834a32a86951283f29fd4b1df7b98a967a6b26a3ec05e2cf",
+      "size": 99944,
+      "jar_license": "MIT"
+    },
+    {
+      "mod": "chipped",
+      "version": "4.0.2",
+      "modrinth": "eqVowbGc",
+      "side": "both",
+      "file": "chipped-neoforge-1.21.1-4.0.2.jar",
+      "url": "https://cdn.modrinth.com/data/BAscRYKm/versions/eqVowbGc/chipped-neoforge-1.21.1-4.0.2.jar",
+      "sha512": "f3083b01267e7c674c4b42f45a317c93ee7723443cba2051fe5bc593638b533b0fe90699e2101661c934dff458eab693cce4e188533bfe977778c249563a2fa5",
+      "size": 15020578,
+      "jar_license": "Terrarium License"
+    },
+    {
+      "mod": "supermartijn642corelib",
+      "version": "1.1.29.1",
+      "modrinth": "dHxKMItg",
+      "side": "both",
+      "file": "supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar",
+      "url": "https://cdn.modrinth.com/data/rOUBggPv/versions/dHxKMItg/supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar",
+      "sha512": "4ec07ba176658201b1f74fbc44f6c11768838f312b6cb86af68ceadc0e8432cc873ef068bb0c58c6552ceee3330b593d761832f8752ca0e6f54f6fe37f54b100",
+      "size": 595500,
+      "jar_license": "All rights reserved"
+    },
+    {
+      "mod": "fusion",
+      "version": "1.3.18",
+      "modrinth": "OrZdS3zr",
+      "side": "client",
+      "file": "fusion-1.3.18-neoforge-mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/p19vrgc2/versions/OrZdS3zr/fusion-1.3.18-neoforge-mc1.21.1.jar",
+      "sha512": "54bedbc95d05cd7b6484c9debe837d5f17d7ac3c75c94eeaf0302285e668474cd9aa8f43126caaf6b99b10a441c797378bb60b54e3fe89d6ca9a5d2cf8491fcc",
+      "size": 950132,
+      "jar_license": "All rights reserved"
+    },
+    {
+      "mod": "connectedglass",
+      "version": "1.1.14",
+      "modrinth": "vF1S4Mfu",
+      "side": "both",
+      "file": "connectedglass-1.1.14-neoforge-mc1.21.jar",
+      "url": "https://cdn.modrinth.com/data/DghO0R02/versions/vF1S4Mfu/connectedglass-1.1.14-neoforge-mc1.21.jar",
+      "sha512": "c0db64151d850d568386b4c287e75fa882a4590802a0a9bc0eec7d47240e56dbc3215b4edede97204d7817afc097cba5e438a66eb58b956213b2289e342823a5",
+      "size": 819976,
+      "jar_license": "All rights reserved"
+    }
+  ]
+}
