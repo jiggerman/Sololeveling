@@ -12,12 +12,23 @@ import local.shadowrelease.client.systemui.ReadingPosition;
 import local.shadowrelease.client.systemui.SkillSearch;
 import local.shadowrelease.client.systemui.StatPlan;
 import local.shadowrelease.client.systemui.MenuLayout;
+import local.shadowrelease.client.systemui.LevelXp;
 import local.shadowrelease.client.systemui.StatAvailability;
 import net.minecraft.resources.ResourceLocation;
 import static local.shadowrelease.client.systemui.StatAvailability.*;
 
 final class SystemUiCheck {
     static void run() {
+        require(LevelXp.remaining(750, 1000) == 250);
+        require(LevelXp.remaining(0, 0) == 0);
+        require(LevelXp.remaining(1001, 1000) == 0);
+        require(LevelXp.remaining(1, 5000000000L) == 4999999999L);
+        require(LevelXp.fits(200, 72, 120) && !LevelXp.fits(199, 72, 120));
+        for (int scale : new int[]{1, 2, 3, 4}) {
+            int width = MenuLayout.of(1280 / scale, 960 / scale, true).body().width();
+            require(LevelXp.fits(width, 60, 120));
+            require(!LevelXp.fits(width, 240, 180));
+        }
         for (int[] screen : new int[][] {{320,240}, {342,214}, {480,270}, {512,320},
                 {640,360}, {854,480}, {960,540}, {1280,720}, {1600,240}}) {
             var status = MenuLayout.of(screen[0], screen[1], true);

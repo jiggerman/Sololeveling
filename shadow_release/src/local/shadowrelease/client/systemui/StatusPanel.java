@@ -191,10 +191,26 @@ public final class StatusPanel {
 
         if (progression.isPlayer() && definition != null) {
             long[] xp = definition.levelProgress(progression.level(), progression.experience());
-            String xpText = xp[1] > 0 ? xp[0] + " / " + xp[1] :
-                Component.translatable("system.monarchslegacy.level.max").getString();
-            labelValue(graphics, font, MENU + "experience", Component.literal(xpText),
-                left, top + 3 * step, body.width(), mx, my);
+            int y = top + 3 * step;
+            if (xp[1] <= 0) {
+                labelValue(graphics, font, MENU + "experience", Component.translatable("system.monarchslegacy.level.max"),
+                    left, y, body.width(), mx, my);
+            } else {
+                String progress = xp[0] + " / " + xp[1];
+                long missing = LevelXp.remaining(xp[0], xp[1]);
+                Component hint = Component.translatable(UI + "xp_left", progression.level() + 1, missing);
+                int width = font.width(hint);
+                if (LevelXp.fits(body.width(), font.width(progress), width)) {
+                    graphics.drawString(font, progress, left, y, MenuSkin.TEXT, false);
+                    graphics.drawString(font, hint, right - width, y, MenuSkin.LIGHT, false);
+                } else {
+                    String compact = width <= body.width() ? hint.getString() : "↑ " + missing + " XP";
+                    graphics.drawString(font, compact, left, y, MenuSkin.LIGHT, false);
+                    if (new Rect(left, y, body.width(), step).contains(mx, my)) {
+                        graphics.renderTooltip(font, hint.copy().append("  (" + progress + ")"), mx, my);
+                    }
+                }
+            }
         }
         graphics.fill(left, layout.identityDivider(), right, layout.identityDivider() + 1, MenuSkin.LINE);
         bar(graphics, font, "HP", client.player.getHealth(), client.player.getMaxHealth(), layout.facts(), 0xffff8297);
