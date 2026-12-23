@@ -7,6 +7,7 @@ import com.monarchslegacy.worldgen.city.net.CityLayout;
 import com.monarchslegacy.worldgen.city.net.Parcel;
 import com.monarchslegacy.worldgen.city.net.Sample;
 import com.monarchslegacy.worldgen.city.net.StreetStyle;
+import com.monarchslegacy.worldgen.city.net.SurfaceKind;
 import com.monarchslegacy.worldgen.city.seoul.SeoulKeys;
 import com.monarchslegacy.worldgen.city.seoul.fill.SeoulQuarters;
 import java.util.ArrayList;
@@ -58,13 +59,27 @@ public final class FacadePaint {
         var pass = CURRENT.get();
         if (pass == null || !pass.paving || !"seoul".equals(layout.id())
                 || !pass.contains(x, sample.y(), z)) return original;
-        if (pass.outdoor && OutdoorPaving.square(sample, original)) {
-            var walk = OutdoorPaving.palette(layout.quarterAt(x, z).orElse(""));
-            return outdoorSurface(pass, "PLAZA", walk, x, sample.y(), z, original);
+        if (pass.outdoor && OutdoorPaving.streetGround(style, sample, original)) {
+            if (sample.kind() == SurfaceKind.SIDEWALK) {
+                if (pass.streets == null) pass.streets = quarters(layout).streets(layout);
+                if (StreetPaving.furnitureSupport(pass.streets, x, sample.y(), z)) return original;
+                BlockState tactile = StreetPaving.surface(pass.streets, layout, style, sample, x, z, original, true);
+                if (tactile != original) {
+                    if (AUDIT) auditSurface(pass, "SIDEWALK", x, sample.y(), z, original, tactile);
+                    return tactile;
+                }
+            }
+            return continuousGround(pass, layout, sample, sample.kind().name(), x, z, original);
+        }
+        if (pass.outdoor && sample.kind() == SurfaceKind.FILLER && sample.fillerId() != null
+                && OutdoorPaving.stonePaving(original)
+                && OutdoorPaving.openGround(layout, sample.fillerId(), x, sample.y(), z,
+                    quarters(layout).plotsByIslet.getOrDefault(sample.fillerId(), List.of()))) {
+            return continuousGround(pass, layout, sample, "COURTYARD/BASE", x, z, original);
         }
         if (!StreetPaving.eligible(style, sample, original)) return original;
         if (pass.streets == null) pass.streets = quarters(layout).streets(layout);
-        BlockState state = StreetPaving.surface(pass.streets, layout, style, sample, x, z, original);
+        BlockState state = StreetPaving.surface(pass.streets, layout, style, sample, x, z, original, false);
         if (AUDIT && state != original) {
             String role = sample.kind() + (sample.edge() == null ? "" : "/" + sample.edge().kind());
             auditSurface(pass, role, x, sample.y(), z, original, state);
@@ -82,8 +97,17 @@ public final class FacadePaint {
         var buildings = plaza ? List.<SeoulQuarters.Placed>of()
             : quarters(layout).plotsByIslet.getOrDefault(context.id(), List.of());
         if (!OutdoorPaving.openGround(layout, context.id(), x, y, z, buildings)) return original;
-        return outdoorSurface(pass, plaza ? "PLAZA/ISLET" : "COURTYARD", OutdoorPaving.palette(context.quarter()),
-            x, y, z, original);
+        return continuousGround(pass, layout, layout.sample(x, z), plaza ? "PLAZA/ISLET" : "COURTYARD",
+            x, z, original);
+    }
+
+    private static BlockState continuousGround(Pass pass, CityLayout layout, Sample sample, String role,
+                                               int x, int z, BlockState original) {
+        var district = layout.quarterAt(x, z).orElse("");
+        var material = OutdoorPaving.material(layout::sample, sample, x, z, OutdoorPaving.palette(district));
+        BlockState state = StreetPaving.replace(original, material, Direction.NORTH);
+        if (AUDIT && state != original) auditSurface(pass, role, x, sample.y(), z, original, state);
+        return state;
     }
 
     private static BlockState outdoorSurface(Pass pass, String role, StreetPaving.Walk walk,

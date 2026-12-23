@@ -3,6 +3,7 @@
   "values": [
     "urbanforma_neo:10493", "urbanforma_neo:11526", "urbanforma_neo:11523", "urbanforma_neo:3122",
     "urbanforma_neo:3065", "seoulfacades:granite_curb", "seoulfacades:granite_border",
-    "seoulfacades:tactile_guide", "seoulfacades:tactile_warning"
+    "seoulfacades:tactile_guide", "seoulfacades:tactile_warning",
+    "urbanforma_neo:10490", "urbanforma_neo:10491", "urbanforma_neo:3054", "urbanforma_neo:10499"
   ]
 }

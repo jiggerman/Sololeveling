@@ -8,7 +8,7 @@ from shadow_release.build_addon import compile_project, jar, make_jar
 from seoul_facades.dependencies import BUILD, MODULE
 from seoul_facades.paving_resources import generate
 
-ADDON = BUILD / "seoulfacades-0.3.0.jar"
+ADDON = BUILD / "seoulfacades-0.3.1.jar"
 MONARCHS_SHA1 = "f9332356141c05a05f7944aab5f3de023b33fce5"
 
 

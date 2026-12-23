@@ -8,6 +8,7 @@ import com.monarchslegacy.worldgen.city.net.Polygon;
 import com.monarchslegacy.worldgen.city.net.Sample;
 import com.monarchslegacy.worldgen.city.net.StreetNet.Kind;
 import com.monarchslegacy.worldgen.city.net.SurfaceKind;
+import com.monarchslegacy.worldgen.city.net.StreetNet;
 import com.monarchslegacy.worldgen.city.seoul.SeoulKeys;
 import com.monarchslegacy.worldgen.city.seoul.fill.SeoulQuarters;
 import com.monarchslegacy.worldgen.region.RegionLot;
@@ -35,6 +36,7 @@ public final class Check {
         paving();
         pavingAtEntrance();
         outdoorPaving();
+        pavementJunction();
         System.out.println("PASS: facade geometry, registry guards, streets, courtyards, plazas and same-height entrances");
     }
 
@@ -102,6 +104,7 @@ public final class Check {
         eq(true, StreetPaving.eligible(style, lane, style.road()));
         eq(true, StreetPaving.eligible(style, alley, style.cobble()));
         eq(false, StreetPaving.eligible(style, footpath, style.path()));
+        eq(true, OutdoorPaving.streetGround(style, footpath, style.path()));
     }
 
     private static void outdoorPaving() {
@@ -139,10 +142,10 @@ public final class Check {
             "FIXTURE", List.of(), 0, 0, 0, true, 3);
         eq(false, OutdoorPaving.openGround(city, islet, 0, height, 8, List.of(facade)));
         eq(false, OutdoorPaving.openGround(city, islet, 0, height, 7, List.of(facade)));
-        eq(true, OutdoorPaving.square(square, floor));
-        eq(false, OutdoorPaving.square(inside, floor));
-        eq(false, OutdoorPaving.square(square, Blocks.GRASS_BLOCK.defaultBlockState()));
-        eq(false, OutdoorPaving.square(square, Blocks.STONE_BRICK_STAIRS.defaultBlockState()));
+        eq(true, OutdoorPaving.streetGround(city.style(), square, floor));
+        eq(false, OutdoorPaving.streetGround(city.style(), inside, floor));
+        eq(false, OutdoorPaving.streetGround(city.style(), square, Blocks.GRASS_BLOCK.defaultBlockState()));
+        eq(false, OutdoorPaving.streetGround(city.style(), square, Blocks.STONE_BRICK_STAIRS.defaultBlockState()));
         eq(StreetPaving.Walk.BRICK, OutdoorPaving.palette(city.quarterAt(0, 8).orElseThrow()));
         eq(StreetPaving.Walk.BUSINESS, OutdoorPaving.palette(city.quarterAt(20, -14).orElseThrow()));
         eq(StreetPaving.Walk.GRAPHITE, OutdoorPaving.palette("hongdae#2"));
@@ -156,6 +159,33 @@ public final class Check {
         eq(false, OutdoorPaving.associationPath(SeoulKeys.ASSOCIATION_PLAZA, plaza, 1, 0, 1, floor));
         plaza.set(4, 1, 1, Blocks.SPRUCE_STAIRS.defaultBlockState());
         eq(false, OutdoorPaving.associationPath(SeoulKeys.ASSOCIATION_PLAZA, plaza, 4, 0, 1, floor));
+    }
+
+    private static void pavementJunction() {
+        int y = 69;
+        var road = new Sample(SurfaceKind.ROAD, y, null, 0, 0, null, null);
+        var curb = new Sample(SurfaceKind.CURB, y, null, 0, 0, null, null);
+        var sidewalk = new Sample(SurfaceKind.SIDEWALK, y, null, 0, 0, null, null);
+        var yard = new Sample(SurfaceKind.FILLER, y, null, 0, 0, null, "yard");
+        var alleyEdge = new StreetNet.Edge(1, 0, 1, Kind.ALLEY, List.of(), "", false, false);
+        var alley = new Sample(SurfaceKind.ROAD, y, alleyEdge, 0, 0, null, null);
+        var quay = new Sample(SurfaceKind.QUAY, y, null, 0, 0, null, null);
+        var water = new Sample(SurfaceKind.WATER, y - 3, null, 0, 0, null, null);
+        var plan = Map.of("15,0", road, "16,0", road, "16,1", curb, "15,1", sidewalk,
+            "17,1", curb, "17,0", sidewalk, "16,2", yard, "17,2", quay, "18,2", quay, "19,2", water);
+        java.util.function.BiFunction<Integer, Integer, Sample> samples =
+            (x, z) -> x == 16 && z == 3 ? alley : plan.getOrDefault(x + "," + z, Sample.none(y));
+        var district = StreetPaving.Walk.BRICK;
+        eq(StreetPaving.Material.CURB, OutdoorPaving.material(samples, sidewalk, 15, 1, district));
+        eq(StreetPaving.Material.CURB, OutdoorPaving.material(samples, curb, 16, 1, district));
+        eq(StreetPaving.Material.CURB, OutdoorPaving.material(samples, sidewalk, 17, 0, district));
+        eq(StreetPaving.Material.BRICK, OutdoorPaving.material(samples, curb, 17, 1, district));
+        eq(StreetPaving.Material.BRICK, OutdoorPaving.material(samples, yard, 16, 2, district));
+        eq(StreetPaving.Material.BRICK, OutdoorPaving.material(samples, alley, 16, 3, district));
+        eq(StreetPaving.Material.BRICK, OutdoorPaving.material(samples, quay, 17, 2, district));
+        eq(StreetPaving.Material.QUAY_EDGE, OutdoorPaving.material(samples, quay, 18, 2, district));
+        eq(StreetPaving.Material.RUNNING_PAVERS, StreetPaving.pedestrianMaterial(StreetPaving.Walk.GRANITE));
+        eq(StreetPaving.Material.PALE_PAVERS, StreetPaving.pedestrianMaterial(StreetPaving.Walk.BUSINESS));
     }
 
     private static void classifications() {

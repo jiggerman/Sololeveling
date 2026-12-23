@@ -45,7 +45,8 @@ final class StreetPaving {
         DOUBLE_YELLOW(8104), CROSSING(8107), GRANITE(10493), LIGHT_GRANITE(11526), PALE_GRANITE(11523),
         BRICK(3122), HERRINGBONE(3065), DRAIN(10504), MANHOLE(10514),
         CURB("granite_curb"), WARNING("tactile_warning"), GUIDE("tactile_guide"),
-        BORDER("granite_border"), ARROW("road_arrow");
+        BORDER("granite_border"), ARROW("road_arrow"),
+        RUNNING_PAVERS(10491), SQUARE_PAVERS(10490), PALE_PAVERS(3054), QUAY_EDGE(10499);
 
         final ResourceLocation id;
 
@@ -88,7 +89,7 @@ final class StreetPaving {
     }
 
     static BlockState surface(Plan plan, CityLayout layout, StreetStyle style, Sample sample,
-                              int x, int z, BlockState original) {
+                              int x, int z, BlockState original, boolean continuous) {
         var edge = sample.edge();
         return switch (sample.kind()) {
             case ROAD -> road(plan, layout, style, sample, x, z, original);
@@ -96,17 +97,18 @@ final class StreetPaving {
             case CURB -> replace(original, Material.CURB, Direction.NORTH);
             case SIDEWALK -> {
                 if (plan.vendingSupports.contains(BlockPos.asLong(x, sample.y(), z))) yield original;
-                if (edge == null) yield replace(original, Material.GRANITE, Direction.NORTH);
+                if (edge == null) yield continuous ? original : replace(original, Material.GRANITE, Direction.NORTH);
                 var inward = inward(layout.streets().at(edge, sample.along()), x, z);
                 var curb = layout.sample(x + inward.getStepX(), z + inward.getStepZ());
                 boolean atCurb = curb.kind() == SurfaceKind.CURB && curb.edge() == edge;
-                var walk = plan.walk(layout, sample, x, z);
                 if (atCurb && layout.crosswalk(edge, sample.along())) {
                     yield replace(original, Material.WARNING, inward);
                 }
                 if (atCurb && nearCrossing(layout, edge, sample.along())) {
                     yield replace(original, Material.GUIDE, inward.getClockWise());
                 }
+                if (continuous) yield original; // The shared exterior pass chooses the ordinary field and curb.
+                var walk = plan.walk(layout, sample, x, z);
                 if (atCurb && walk == Walk.BUSINESS) yield replace(original, Material.BORDER, inward);
                 yield replace(original, walk.material, inward);
             }
@@ -178,7 +180,7 @@ final class StreetPaving {
         return tangent.x * tangent.z < 0 ? Direction.NORTH : Direction.EAST;
     }
 
-    private static BlockState replace(BlockState source, Material material, Direction direction) {
+    static BlockState replace(BlockState source, Material material, Direction direction) {
         BlockState candidate = Catalog.BLOCKS.get(material);
         if (candidate == null || !SOURCES.computeIfAbsent(source, StreetPaving::fullCube)
                 || !sameMotion(source.getBlock(), candidate.getBlock())) return source;
@@ -293,7 +295,20 @@ final class StreetPaving {
     }
 
     static BlockState pedestrianSurface(BlockState source, Walk walk) {
-        return replace(source, walk.material, Direction.NORTH);
+        return replace(source, pedestrianMaterial(walk), Direction.NORTH);
+    }
+
+    static Material pedestrianMaterial(Walk walk) {
+        return switch (walk) {
+            case GRANITE -> Material.RUNNING_PAVERS;
+            case HOSPITAL -> Material.SQUARE_PAVERS;
+            case BUSINESS -> Material.PALE_PAVERS;
+            case BRICK, GRAPHITE -> walk.material;
+        };
+    }
+
+    static boolean furnitureSupport(Plan plan, int x, int y, int z) {
+        return plan.vendingSupports.contains(BlockPos.asLong(x, y, z));
     }
 
     static final class Plan {
