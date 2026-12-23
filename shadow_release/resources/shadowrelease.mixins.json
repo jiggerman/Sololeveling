@@ -33,7 +33,8 @@
     "CastleWavesMixin",
     "PenaltyWavesMixin",
     "SoloTrainingMixin",
-    "CourierReturnMixin"
+    "CourierReturnMixin",
+    "RaidRuneMixin"
   ],
   "injectors": {
     "defaultRequire": 1

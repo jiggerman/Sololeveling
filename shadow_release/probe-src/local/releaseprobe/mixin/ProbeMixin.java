@@ -55,6 +55,9 @@ public abstract class ProbeMixin {
         Class.forName("com.monarchslegacy.client.screen.BoonText", false, loader);
         Class.forName("local.shadowrelease.ManagementScreen", false, loader);
         Class.forName("local.shadowrelease.ShadowRelease", false, loader);
+        Class<?> arc = Class.forName("com.monarchslegacy.core.quest.arc.ArcProgress", false, loader);
+        check(arc, "$raidRune");
+        local.releaseprobe.RaidRuneCheck.run(arc);
         System.out.println("SHADOWRELEASE_PROBE_PASS ArmyTab SGClient ShadowArmyService GateService");
     }
 
