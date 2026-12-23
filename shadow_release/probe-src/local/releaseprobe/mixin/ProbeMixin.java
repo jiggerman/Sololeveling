@@ -26,7 +26,7 @@ public abstract class ProbeMixin {
         check(Class.forName("com.monarchslegacy.core.quest.district.DistrictQuestService", false, loader),
             "$courierTalk", "$courierTarget");
         check(Class.forName("com.monarchslegacy.core.quest.QuestService", false, loader),
-            "$training", "$begin", "$countdown", "$warnings");
+            "$training", "$begin", "$countdown", "$warnings", "$runDistance");
         check(Class.forName("com.monarchslegacy.core.dungeon.trial.TrialDirector", false, loader),
                 "$trialWaves", "$trialEvents", "$trialCredit");
         check(Class.forName("com.monarchslegacy.core.dungeon.trial.TrialDirector$Trial", false, loader),

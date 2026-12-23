@@ -16,6 +16,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = QuestService.class, remap = false)
 public abstract class SoloTrainingMixin {
+    @Redirect(method = {"track", "refreshStates"}, require = 2, at = @At(value = "INVOKE",
+        target = "Lcom/monarchslegacy/core/quest/QuestRules;track(Lcom/monarchslegacy/core/quest/QuestInstance;Lcom/monarchslegacy/core/quest/QuestDefinition;[JI)Lcom/monarchslegacy/core/quest/QuestInstance;"))
+    private static QuestInstance shadowrelease$runDistance(QuestInstance quest, QuestDefinition definition,
+            long[] counters, int level) {
+        return SoloTraining.track(quest, definition, counters, level);
+    }
+
     @Unique
     private static boolean shadowrelease$solo(ServerPlayer p) {
         return p.server.isSingleplayerOwner(p.getGameProfile()) && !p.server.isPublished();
