@@ -3,6 +3,19 @@
   "minVersion": "0.8",
   "package": "local.shadowrelease.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ArmyTabMixin", "ArmyStats", "ArmyKeyMixin", "ArmyServiceMixin", "ArmyOrdersAccess", "GateHintMixin"],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "ArmyTabMixin",
+    "ArmyStats",
+    "ArmyKeyMixin",
+    "ArmyServiceMixin",
+    "ArmyOrdersAccess",
+    "GateHintMixin",
+    "SystemMenuMixin",
+    "SystemMenuAccess",
+    "StatusTabMixin",
+    "StatEffectAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

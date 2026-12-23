@@ -1,0 +1,17 @@
+{
+  "gui.shadowrelease.system.class": "Класс",
+  "gui.shadowrelease.system.level": "УРОВЕНЬ",
+  "gui.shadowrelease.system.power": "СИЛА",
+  "gui.shadowrelease.system.free": "Свободно  %s",
+  "gui.shadowrelease.system.next": "%s  %s → %s  ·  Цена %s",
+  "gui.shadowrelease.system.next_only": "Прогноз за следующее очко",
+  "gui.shadowrelease.system.effect": "%s  %s",
+  "gui.shadowrelease.system.origin": "Класс %s  ·  Ранг %s  ·  Вложено %s",
+  "gui.shadowrelease.system.no_stats": "Характеристики недоступны",
+  "gui.shadowrelease.system.no_points": "Нет свободных очков",
+  "gui.shadowrelease.system.insufficient": "Требуется очков: %s",
+  "gui.shadowrelease.system.allocate": "%s · Добавить до %s",
+  "gui.shadowrelease.system.current_goal": "Текущая цель",
+  "gui.shadowrelease.system.previous_tabs": "Предыдущие вкладки",
+  "gui.shadowrelease.system.next_tabs": "Следующие вкладки"
+}

@@ -1,0 +1,17 @@
+{
+  "gui.shadowrelease.system.class": "Class",
+  "gui.shadowrelease.system.level": "LEVEL",
+  "gui.shadowrelease.system.power": "POWER",
+  "gui.shadowrelease.system.free": "Available  %s",
+  "gui.shadowrelease.system.next": "%s  %s → %s  ·  Cost %s",
+  "gui.shadowrelease.system.next_only": "Preview for the next point",
+  "gui.shadowrelease.system.effect": "%s  %s",
+  "gui.shadowrelease.system.origin": "Class %s  ·  Rank %s  ·  Invested %s",
+  "gui.shadowrelease.system.no_stats": "No characteristics available",
+  "gui.shadowrelease.system.no_points": "No available points",
+  "gui.shadowrelease.system.insufficient": "Requires %s points",
+  "gui.shadowrelease.system.allocate": "%s · Add up to %s",
+  "gui.shadowrelease.system.current_goal": "Current objective",
+  "gui.shadowrelease.system.previous_tabs": "Previous tabs",
+  "gui.shadowrelease.system.next_tabs": "More tabs"
+}
