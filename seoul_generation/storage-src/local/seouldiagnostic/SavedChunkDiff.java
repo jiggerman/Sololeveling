@@ -26,8 +26,9 @@ public final class SavedChunkDiff {
     public static void main(String[] args) throws IOException {
         var first = Path.of(args[0]);
         var second = Path.of(args[1]);
-        for (int i = 2; i < args.length; i += 2) {
-            compare(first, second, Integer.parseInt(args[i]), Integer.parseInt(args[i + 1]));
+        boolean all = args.length > 2 && args[2].equals("--all");
+        for (int i = all ? 3 : 2; i < args.length; i += 2) {
+            compare(first, second, Integer.parseInt(args[i]), Integer.parseInt(args[i + 1]), all);
         }
     }
 
@@ -86,9 +87,15 @@ public final class SavedChunkDiff {
         return sections;
     }
 
-    private static void compare(Path first, Path second, int x, int z) throws IOException {
-        var left = sections(readChunk(first, x, z));
-        var right = sections(readChunk(second, x, z));
+    private static void compare(Path first, Path second, int x, int z, boolean all) throws IOException {
+        var firstChunk = readChunk(first, x, z);
+        var secondChunk = readChunk(second, x, z);
+        var left = sections(firstChunk);
+        var right = sections(secondChunk);
+        if (all) {
+            boolean equal = blockEntities(firstChunk).equals(blockEntities(secondChunk));
+            System.out.printf("SEOUL_SAVED_BLOCK_ENTITIES chunk=[%d,%d] equal=%s%n", x, z, equal);
+        }
         var range = new TreeSet<>(left.keySet());
         range.addAll(right.keySet());
         Map<String, Integer> changes = new TreeMap<>();
@@ -104,7 +111,7 @@ public final class SavedChunkDiff {
                 int worldY = y * SIDE + localY;
                 lowest = Math.min(lowest, worldY);
                 highest = Math.max(highest, worldY);
-                if (++count <= 12) {
+                if (++count <= 12 || all) {
                     int localX = i % SIDE;
                     int localZ = i / SIDE % SIDE;
                     System.out.printf("SEOUL_SAVED_BLOCK chunk=[%d,%d] local=[%d,%d,%d] xyz=[%d,%d,%d] %s -> %s%n",
@@ -115,6 +122,16 @@ public final class SavedChunkDiff {
         }
         String limits = count == 0 ? "-" : lowest + ".." + highest;
         System.out.printf("SEOUL_SAVED_DIFF chunk=[%d,%d] states=%d height=%s kinds=%s%n", x, z, count, limits, changes);
+    }
+
+    private static Map<String, CompoundTag> blockEntities(CompoundTag chunk) {
+        var entries = new TreeMap<String, CompoundTag>();
+        for (Tag item : chunk.getList("block_entities", Tag.TAG_COMPOUND)) {
+            var value = ((CompoundTag) item).copy();
+            value.remove("keepPacked");
+            entries.put(value.getInt("x") + "," + value.getInt("y") + "," + value.getInt("z"), value);
+        }
+        return entries;
     }
 
     private static String id(String state) {
