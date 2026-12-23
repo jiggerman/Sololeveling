@@ -17,6 +17,7 @@ public class Check {
         if (!value) throw new AssertionError();
     }
     public static void main(String[] args) throws Exception {
+        DungeonWavesTest.run();
         var army = new ShadowArmy();
         var client = new ShadowArmy();
         var spider = soldier("Пещерный паук", 3);
