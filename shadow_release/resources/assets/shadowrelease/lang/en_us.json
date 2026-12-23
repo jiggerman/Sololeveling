@@ -1,5 +1,6 @@
 {
   "gui.shadowrelease.system.class": "Class",
+  "gui.shadowrelease.system.xp_left": "Level %s in %s XP",
   "gui.shadowrelease.system.level": "LEVEL",
   "gui.shadowrelease.system.power": "POWER",
   "gui.shadowrelease.system.free": "Available  %s",

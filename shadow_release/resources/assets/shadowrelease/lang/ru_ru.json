@@ -1,5 +1,6 @@
 {
   "gui.shadowrelease.system.class": "Класс",
+  "gui.shadowrelease.system.xp_left": "До ур. %s — %s опыта",
   "gui.shadowrelease.system.level": "УРОВЕНЬ",
   "gui.shadowrelease.system.power": "СИЛА",
   "gui.shadowrelease.system.free": "Свободно  %s",
