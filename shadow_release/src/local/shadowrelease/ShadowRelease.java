@@ -28,6 +28,7 @@ public final class ShadowRelease {
     private record Session(IntegratedServer server, UUID owner) {}
 
     public ShadowRelease() {
+        EliteMobs.register();
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             cachedSession = null;
             snapshot = null;

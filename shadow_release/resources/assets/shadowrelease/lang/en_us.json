@@ -1,0 +1,11 @@
+{
+  "shadowrelease.elite.knight": "[Elite Knight] %s",
+  "shadowrelease.elite.mage": "[Elite Mage] %s",
+  "shadowrelease.elite.centipede": "[Elite Centipede] %s",
+  "shadowrelease.elite.berserker": "[Berserker] %s",
+  "shadowrelease.elite.guard": "[Guard] %s",
+  "shadowrelease.elite.hunter": "[Hunter] %s",
+  "shadowrelease.elite.commander": "[Commander] %s",
+  "shadowrelease.ambush": "Ambush! Watch your flanks.",
+  "shadowrelease.sand": "Something moves under the sand."
+}
