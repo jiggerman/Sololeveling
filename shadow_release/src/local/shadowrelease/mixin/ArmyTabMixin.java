@@ -14,6 +14,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import local.shadowrelease.ShadowRelease;
 import local.shadowrelease.client.systemui.MenuLayout;
+import local.shadowrelease.client.systemui.MenuSkin;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -64,14 +66,14 @@ public abstract class ArmyTabMixin {
         shadowrelease$star = null;
         if (!ShadowRelease.local()) return;
         Font font = Minecraft.getInstance().font;
-        String label = "Управление";
+        Component label = Component.translatable("gui.shadowrelease.system.army.manage");
         int managementWidth = shadowrelease$managementWidth(font);
         int x = left + width - managementWidth;
         int y = x < toggle.getRight() + 3 ? top + 15 : top;
-        add.accept(SystemButton.builder(Component.literal(label),
+        add.accept(SystemButton.builder(label,
             button -> ShadowRelease.open(selectedSoldier(), squad, query, roles, summonedOnly))
             .bounds(x, y, managementWidth, 12).primary()
-            .tooltip(Tooltip.create(Component.literal("Составы для призыва, избранное и сравнение теней"))).build());
+            .tooltip(Tooltip.create(Component.translatable("gui.shadowrelease.system.army.manage_help"))).build());
 
         int right = special.getRight();
         int buttonWidth = 13;
@@ -87,7 +89,7 @@ public abstract class ArmyTabMixin {
 
     @Unique
     private static int shadowrelease$managementWidth(Font font) {
-        return font.width("Управление") + 8;
+        return font.width(Component.translatable("gui.shadowrelease.system.army.manage")) + 8;
     }
 
     @ModifyArg(method = "init", at = @At(value = "INVOKE",
@@ -109,6 +111,33 @@ public abstract class ArmyTabMixin {
     @Inject(method = "sync", at = @At("TAIL"))
     private void shadowrelease$sync(CallbackInfo ci) {
         if (shadowrelease$button != null) shadowrelease$updateButtons();
+        shadowrelease$labelSummons();
+    }
+
+    @Unique
+    private void shadowrelease$labelSummons() {
+        var mod = "gui.shadowrelease.system.army.";
+        var all = squad == 0 ? Component.translatable(mod + "army") : Component.translatable(mod + "squad", ArmyView.roman(squad));
+        shadowrelease$labelSummon(toggle, all, Component.translatable(mod + (squad == 0 ? "army_short" : "squad_short"),
+            ArmyView.roman(squad)));
+        if (summonOne.visible) {
+            var soldier = selectedSoldier();
+            if (soldier != null) shadowrelease$labelSummon(summonOne, Component.literal(soldier.name()), Component.translatable(mod + "shadow_short"));
+        }
+    }
+
+    @Unique
+    private static void shadowrelease$labelSummon(SystemButton button, Component target, Component shortTarget) {
+        boolean deployed = button.getMessage().getContents() instanceof TranslatableContents t
+            && t.getKey().endsWith(".dismiss_one");
+        String key = "gui.shadowrelease.system.army." + (deployed ? "recall" : "summon");
+        var label = Component.translatable(key, target);
+        button.setTooltip(Tooltip.create(label));
+        Font font = Minecraft.getInstance().font;
+        int room = button.getWidth() - 4;
+        var shortLabel = shortTarget.copy().append(deployed ? " −" : " +");
+        button.setMessage(font.width(label) <= room ? label :
+            Component.literal(MenuSkin.fit(font, shortLabel.getString(), room)));
     }
 
     @Unique
@@ -126,9 +155,7 @@ public abstract class ArmyTabMixin {
             starred ? "Снять звезду" : "В избранное · защита от удаления и приоритет призыва")));
         shadowrelease$button.setTooltip(Tooltip.create(Component.literal(!ready ? ShadowRelease.dataStatus() :
             starred ? "Сначала сними звезду" : "Удалить выбранную тень из армии навсегда")));
-        toggle.setTooltip(Tooltip.create(Component.literal(squad == 0 ?
-            "Ручной призыв всей армии. Активный состав применяется клавишей призыва." :
-            "Ручной призыв или отзыв этого отряда. Лимит общий для всех отрядов.")));
+
     }
 
     @Redirect(method = "lambda$init$3(Lcom/monarchslegacy/client/ui/SystemButton;)V",

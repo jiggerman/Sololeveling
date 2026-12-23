@@ -14,6 +14,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import local.shadowrelease.client.systemui.MenuLayout.Rect;
 import local.shadowrelease.client.systemui.MenuSkin.Control;
+import local.shadowrelease.client.systemui.MenuSkin.FocusRegion;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,8 +36,10 @@ public final class QuestPanel {
     private Category selected = Category.STORY;
     private Rect reading;
     private boolean side;
-    private boolean overReading;
+    private FocusRegion readingFocus;
+    private final List<FocusRegion> actionFocus = new ArrayList<>();
     private int maxScroll;
+    private int visibleLines;
 
     public boolean isNew() { return pages.isEmpty(); }
 
@@ -51,6 +55,7 @@ public final class QuestPanel {
             var page = pages.computeIfAbsent(category, k -> new Page());
             Runnable choose = () -> {
                 selected = category;
+                maxScroll = 0;
                 hits.clear();
                 pages.forEach((key, value) -> value.control.selected = key == selected);
             };
@@ -64,6 +69,17 @@ public final class QuestPanel {
             int width = side ? left : categories.x() + (index + 1) * categories.width() / 4 - x - 2;
             control.place(new Rect(x, y, width, side ? CARD - 3 : 16));
             page.control = control;
+            add.accept(control);
+        }
+        readingFocus = new FocusRegion(Component.translatable("gui.shadowrelease.system.quests_read"), () -> {});
+        readingFocus.place(reading);
+        add.accept(readingFocus);
+        actionFocus.clear();
+        for (int i = 0; i < reading.height() / LINE; i++) {
+            int index = i;
+            var control = new FocusRegion(Component.empty(), () -> invoke(index));
+            control.visible = false;
+            actionFocus.add(control);
             add.accept(control);
         }
     }
@@ -95,14 +111,20 @@ public final class QuestPanel {
             primary.goals().stream().filter(goal -> !goal.done()).findFirst().orElse(null);
         hits.clear();
         lines.clear();
-        overReading = reading.contains(mx, my);
+        for (var action : actionFocus) action.visible = false;
         int top = reading.y();
         if (primary != null) {
-            Component label = arc.<Component>map(view -> Component.translatable(QUEST + "arc_part",
-                view.part().roman(), Component.translatable(view.part().titleKey())))
-                .orElse(Component.translatable(primary.category().translationKey()));
-            wrapped(label, MenuSkin.MUTED);
-            wrapped(primary.title(), MenuSkin.LIGHT);
+            if (arc.isPresent()) {
+                var view = arc.get();
+                Component part = Component.translatable(view.part().titleKey());
+                if (!part.getString().equalsIgnoreCase(primary.title().getString())) {
+                    wrapped(Component.translatable(QUEST + "arc_part", view.part().roman(), part), MenuSkin.MUTED);
+                }
+                wrapped(Component.translatable("quest.monarchslegacy.window.chapter", view.number(), primary.title()), MenuSkin.LIGHT);
+            } else {
+                wrapped(Component.translatable(primary.category().translationKey()), MenuSkin.MUTED);
+                wrapped(primary.title(), MenuSkin.LIGHT);
+            }
             if (arc.isPresent() && arc.get().current() >= 0) {
                 var view = arc.get();
                 wrapped(Component.translatable(QUEST + "arc_now", view.current() + 1, view.chapter().steps()), MenuSkin.MUTED);
@@ -159,6 +181,7 @@ public final class QuestPanel {
             }
         }
         int visible = Math.max(0, (reading.bottom() - top) / LINE);
+        visibleLines = visible;
         maxScroll = Math.max(0, lines.size() - visible);
         page.scroll = Math.clamp(page.scroll, 0, maxScroll);
         for (int i = 0; i < visible && i + page.scroll < lines.size(); i++) {
@@ -178,19 +201,25 @@ public final class QuestPanel {
             boolean hover = rect.contains(mx, my);
             g.fill(rect.x(), rect.y(), rect.right(), rect.bottom(), MenuSkin.SELECTED);
             MenuSkin.outline(g, rect, hover ? MenuSkin.LIGHT : MenuSkin.LINE);
+            int index = hits.size();
             hits.add(new Hit(rect, line.action));
+            if (index < actionFocus.size()) {
+                var control = actionFocus.get(index);
+                control.place(rect);
+                control.setMessage(line.label());
+            }
         }
         g.drawString(f, line.text, reading.x() + (line.action == null ? 0 : 4), y + 1, line.color, false);
     }
 
     private void wrapped(Component text, int color) {
-        for (var line : client.font.split(text, Math.max(1, reading.width() - 8))) lines.add(new Line(line, color, null));
+        for (var line : client.font.split(text, Math.max(1, reading.width() - 8))) lines.add(new Line(line, color, null, Component.empty()));
     }
 
     private void append(List<QuestLine> nativeRows) {
         for (QuestLine row : nativeRows) {
             if (row.shadowrelease$sequence() != null) {
-                lines.add(new Line(row.shadowrelease$sequence(), MenuSkin.MUTED, null));
+                lines.add(new Line(row.shadowrelease$sequence(), MenuSkin.MUTED, null, Component.empty()));
             } else if (row.shadowrelease$text() != null) {
                 Component text = row.shadowrelease$text().copy();
                 if (!row.shadowrelease$right().isEmpty()) text = text.copy().append("  ·  " + row.shadowrelease$right());
@@ -198,9 +227,11 @@ public final class QuestPanel {
                     row.shadowrelease$colour() == 0 ? MenuSkin.LIGHT : MenuSkin.MUTED);
                 if (row.shadowrelease$action() != null) {
                     var label = row.shadowrelease$label();
-                    for (var line : client.font.split(label, reading.width() - 14)) {
-                        lines.add(new Line(line, MenuSkin.TEXT, row.shadowrelease$action()));
-                    }
+                    boolean gps = label.getContents() instanceof TranslatableContents t
+                        && (t.getKey().equals(QUEST + "follow") || t.getKey().equals(QUEST + "following"));
+                    if (gps) label = Component.translatable("gui.shadowrelease.system." + (row.shadowrelease$urgent() ? "gps_active" : "gps_follow"));
+                    String shown = MenuSkin.fit(client.font, label.getString(), reading.width() - 14);
+                    lines.add(new Line(Component.literal(shown).getVisualOrderText(), MenuSkin.TEXT, row.shadowrelease$action(), label));
                 }
             } else gap();
         }
@@ -212,23 +243,39 @@ public final class QuestPanel {
         for (var reward : rewards) wrapped(Component.translatable("quest.monarchslegacy.window.bullet", reward), MenuSkin.TEXT);
     }
 
-    private void gap() { lines.add(new Line(FormattedCharSequence.EMPTY, MenuSkin.TEXT, null)); }
+    private void gap() { lines.add(new Line(FormattedCharSequence.EMPTY, MenuSkin.TEXT, null, Component.empty())); }
 
-    public boolean wheel(double delta) {
-        if (!overReading || maxScroll <= 0) return false;
+    public boolean wheel(double x, double y, double delta) {
+        if (reading == null || !reading.contains(x, y) || maxScroll <= 0) return false;
+        scroll(-(int)Math.signum(delta) * 2);
+        return true;
+    }
+
+    public boolean keyAt(int key, GuiEventListener focused) {
+        if (focused != readingFocus && !actionFocus.contains(focused)) return false;
+        int delta = ScrollRange.keyDelta(key, visibleLines);
+        if (delta == 0) return false;
+        scroll(delta);
+        return true;
+    }
+
+    private void scroll(int delta) {
         var page = pages.get(selected);
-        page.scroll = Math.clamp(page.scroll - (int)Math.signum(delta) * 2, 0, maxScroll);
+        page.scroll = Math.clamp(page.scroll + delta, 0, maxScroll);
         hits.clear();
+    }
+
+    private boolean invoke(int index) {
+        if (index >= hits.size()) return false;
+        var action = hits.get(index).action();
+        hits.clear();
+        action.run();
         return true;
     }
 
     public boolean click(double x, double y) {
-        for (var hit : hits) {
-            if (hit.rect.contains(x, y)) {
-                hit.action.run();
-                hits.clear();
-                return true;
-            }
+        for (int i = 0; i < hits.size(); i++) {
+            if (hits.get(i).rect.contains(x, y)) return invoke(i);
         }
         return false;
     }
@@ -294,6 +341,6 @@ public final class QuestPanel {
         }
     }
 
-    private record Line(FormattedCharSequence text, int color, Runnable action) {}
+    private record Line(FormattedCharSequence text, int color, Runnable action, Component label) {}
     private record Hit(Rect rect, Runnable action) {}
 }

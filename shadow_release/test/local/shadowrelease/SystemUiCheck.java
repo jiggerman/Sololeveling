@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.stream.IntStream;
 import local.shadowrelease.client.systemui.ActionSelection;
 import local.shadowrelease.client.systemui.ScrollRange;
+import local.shadowrelease.client.systemui.ReadingPosition;
 import local.shadowrelease.client.systemui.SkillSearch;
 import local.shadowrelease.client.systemui.StatPlan;
 import local.shadowrelease.client.systemui.MenuLayout;
@@ -54,6 +55,7 @@ final class SystemUiCheck {
         statPreview();
         search();
         explicitTitleAction();
+        readingPosition();
         require(ScrollRange.reveal(0, 4, 5, 3) == 2);
         require(ScrollRange.clamp(999, 12, 5) == 7);
         System.out.println("SOL-07 layout and stat preview passed");
@@ -118,6 +120,18 @@ final class SystemUiCheck {
         require(SkillSearch.find(entries, "", SkillSearch.Filter.UNLOCKED).equals(List.of(heal, ice)));
         require(SkillSearch.find(entries, "нет совпадения", SkillSearch.Filter.ALL).isEmpty());
         require(SkillSearch.find(entries, "", SkillSearch.Filter.ALL).size() == 77);
+    }
+
+    private static void readingPosition() {
+        String oldEntry = new String("entry");
+        String newEntry = new String("entry");
+        var anchor = new ReadingPosition<>(oldEntry, 2);
+        var inserted = List.of(new ReadingPosition<>(newEntry, 0), new ReadingPosition<>(newEntry, 2),
+            new ReadingPosition<>(oldEntry, 0), new ReadingPosition<>(oldEntry, 1), new ReadingPosition<>(oldEntry, 2));
+        require(ReadingPosition.restore(inserted, anchor, 0) == 4);
+        require(ReadingPosition.restore(inserted.subList(0, 4), anchor, 0) == 3);
+        require(ReadingPosition.restore(inserted.subList(0, 2), anchor, 0) == 0);
+        require(ScrollRange.clamp(999, 121, 8) == 113);
     }
 
     private static void explicitTitleAction() {

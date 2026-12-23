@@ -23,7 +23,8 @@
     "ArmyLayoutMixin",
     "ShopTabMixin",
     "JournalTabMixin",
-    "HunterTreeLayoutMixin"
+    "HunterTreeLayoutMixin",
+    "HunterSpotAccess"
   ],
   "injectors": {
     "defaultRequire": 1
