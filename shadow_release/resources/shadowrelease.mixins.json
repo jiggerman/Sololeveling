@@ -15,7 +15,13 @@
     "StatusTabMixin",
     "StatEffectAccess",
     "QuestsTabMixin",
-    "QuestLineMixin"
+    "QuestLineMixin",
+    "TitlesTabMixin",
+    "TitleBoonAccess",
+    "ArmyLayoutMixin",
+    "ShopTabMixin",
+    "JournalTabMixin",
+    "HunterTreeLayoutMixin"
   ],
   "injectors": {
     "defaultRequire": 1

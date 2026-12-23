@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import local.shadowrelease.ShadowRelease;
+import local.shadowrelease.client.systemui.MenuLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,6 +27,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -97,6 +99,13 @@ public abstract class ArmyTabMixin {
         return left + width - reserved < toggle.getRight() ? Math.max(12, original - reserved) : original;
     }
 
+    @ModifyVariable(method = "renderHeadcount", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+    private int shadowrelease$leaveRoomForManagement(int width) {
+        if (!ShadowRelease.local()) return width;
+        int button = shadowrelease$managementWidth(Minecraft.getInstance().font);
+        return left + width - button >= toggle.getRight() + 3 ? width - button - 5 : width;
+    }
+
     @Inject(method = "sync", at = @At("TAIL"))
     private void shadowrelease$sync(CallbackInfo ci) {
         if (shadowrelease$button != null) shadowrelease$updateButtons();
@@ -149,14 +158,14 @@ public abstract class ArmyTabMixin {
             int y = top + 33 + (i - scroll) * 11;
             boolean favorite = ShadowRelease.starred(lines.get(i).id());
             int color = favorite ? 0xFFFFCF68 : 0xFF8895AC;
-            graphics.drawString(font, favorite ? "★" : "☆", left + 78, y + 1, SystemTheme.fade(color, fade), false);
+            graphics.drawString(font, favorite ? "★" : "☆", shadowrelease$starX() + 2, y + 1, SystemTheme.fade(color, fade), false);
         }
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void shadowrelease$rowStarClick(double x, double y, int button, int left, int top, int width, int height,
             CallbackInfoReturnable<Boolean> cir) {
-        if (button != 0 || !ShadowRelease.local() || x < left + 76 || x >= left + 88) return;
+        if (button != 0 || !ShadowRelease.local() || x < shadowrelease$starX() || x >= shadowrelease$starX() + 12) return;
         ShadowArmy current = army();
         if (current == null || current.isEmpty()) return;
         var rows = ArmyView.apply(lines(current, progression()), filter());
@@ -168,10 +177,15 @@ public abstract class ArmyTabMixin {
         }
     }
 
+    @Unique
+    private int shadowrelease$starX() {
+        return left + MenuLayout.armyLevelX(width) - 14;
+    }
+
     @Inject(method = "renderRowTooltip", at = @At("HEAD"), cancellable = true)
     private void shadowrelease$starTooltip(GuiGraphics graphics, Font font, ArmyView.Line line, int x, int y,
             CallbackInfo ci) {
-        if (!ShadowRelease.local() || x < left + 76 || x >= left + 88) return;
+        if (!ShadowRelease.local() || x < shadowrelease$starX() || x >= shadowrelease$starX() + 12) return;
         String text = !ShadowRelease.available() ? ShadowRelease.dataStatus() :
             ShadowRelease.starred(line.id()) ? "Снять звезду" : "В избранное";
         graphics.renderTooltip(font, Component.literal(text), x, y);

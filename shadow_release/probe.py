@@ -1,4 +1,5 @@
 from shadow_release.build_addon import base, build, compile_project, dependency, deps, fresh, jar, jbin, lib, make_jar, out, profile, proj, target, ver
+import json
 import os
 import shutil
 import subprocess as sp
@@ -10,7 +11,9 @@ for name in ['config', 'mods', 'natives']:
     (work / name).mkdir()
 (work / 'config/fml.toml').write_text('earlyWindowControl=false\nversionCheck=false\ndisableConfigWatcher=true\n', 'utf8')
 client = '--client' in sys.argv
-fixture = '--fixture' in sys.argv
+system_ui = '--system-ui' in sys.argv
+language = 'en_us' if '--english' in sys.argv else 'ru_ru'
+fixture = '--fixture' in sys.argv or system_ui
 world = None
 if not client:
     compile_project(proj / 'probe-src', work / 'classes')
@@ -44,9 +47,12 @@ if client:
     pack = target / 'resourcepacks/Monarchs-Legacy-RU-1.2.0.zip'
     if pack.is_file():
         shutil.copyfile(pack, work / 'resourcepacks' / pack.name)
+    packs = ['vanilla', 'mod_resources']
+    if language == 'ru_ru' and pack.is_file():
+        packs.append('file/' + pack.name)
     (work / 'options.txt').write_text(
-        'lang:ru_ru\nguiScale:2\nrenderDistance:5\nsimulationDistance:5\n'
-        'resourcePacks:["vanilla","mod_resources","file/Monarchs-Legacy-RU-1.2.0.zip"]\n', 'utf8')
+        f'lang:{language}\nguiScale:2\nrenderDistance:5\nsimulationDistance:5\ntutorialStep:none\n'
+        f'resourcePacks:{json.dumps(packs)}\n', 'utf8')
 replacements = {
     'library_directory': lib,
     'classpath_separator': os.pathsep,
@@ -79,6 +85,8 @@ if client:
                  '--width', '1024', '--height', '640'])
     if fixture:
         args[1:1] = ['-Dshadowrelease.fixture=true']
+    if system_ui:
+        args[1:1] = ['-Dshadowrelease.fixture.systemui=true']
     if world:
         args.extend(['--quickPlaySingleplayer', world])
 else:

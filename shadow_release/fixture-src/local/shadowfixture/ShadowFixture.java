@@ -16,6 +16,9 @@ import java.util.UUID;
 public final class ShadowFixture {
     public ShadowFixture() {
         NeoForge.EVENT_BUS.addListener(this::seed);
+        if (Boolean.getBoolean("shadowrelease.fixture.systemui")) {
+            NeoForge.EVENT_BUS.addListener(new SystemUiFixture()::tick);
+        }
     }
 
     private void seed(PlayerEvent.PlayerLoggedInEvent event) {

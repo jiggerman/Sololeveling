@@ -23,6 +23,22 @@ public abstract class ProbeMixin {
         check(Class.forName("com.monarchslegacy.core.shadow.ShadowArmyService", false, loader),
             "$order", "$assignment", "orders$shadowrelease");
         check(Class.forName("com.monarchslegacy.core.gate.GateService", false, loader), "$gateHint");
+        check(Class.forName("com.monarchslegacy.client.screen.SystemMenuScreen", false, loader),
+            "$measure", "$frame", "$contentHeight", "$renderTab", "$navClick");
+        check(Class.forName("com.monarchslegacy.client.screen.StatusTab", false, loader),
+            "$layoutStatus", "$renderStatus");
+        check(Class.forName("com.monarchslegacy.client.screen.QuestsTab", false, loader), "$renderQuests");
+        Class.forName("com.monarchslegacy.client.screen.QuestsTab$Row", false, loader);
+        if (!java.lang.reflect.Modifier.isPublic(
+            Class.forName("com.monarchslegacy.client.screen.StatEffectText", false, loader).getModifiers())) {
+            throw new AssertionError("StatEffectText is inaccessible to the client invoker");
+        }
+        check(Class.forName("com.monarchslegacy.client.screen.TitlesTab", false, loader), "$titles");
+        check(Class.forName("com.monarchslegacy.client.screen.ShopTab", false, loader), "$stockRender", "$cartClick");
+        Class.forName("com.monarchslegacy.client.screen.SkillsTab", false, loader);
+        check(Class.forName("com.monarchslegacy.client.screen.JournalTab", false, loader), "$journal");
+        check(Class.forName("com.monarchslegacy.client.screen.HunterTreeTab", false, loader), "$treeRender", "$nodeDetail");
+        Class.forName("com.monarchslegacy.client.screen.BoonText", false, loader);
         Class.forName("local.shadowrelease.ManagementScreen", false, loader);
         Class.forName("local.shadowrelease.ShadowRelease", false, loader);
         System.out.println("SHADOWRELEASE_PROBE_PASS ArmyTab SGClient ShadowArmyService GateService");
