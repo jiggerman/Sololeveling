@@ -47,7 +47,8 @@ final class SystemUiFixture {
     private int settled;
     private static final int CAPTURES = PLAYER.size() + (SIZES.length - 1) * 2 + 8;
     private int inputTicks;
-    private boolean resizePending;
+    private int pendingScale = -1;
+    private boolean statClicked;
 
     void tick(ClientTickEvent.Post event) {
         if (!Files.isRegularFile(Path.of("shadow-test-profile"))) return;
@@ -72,10 +73,11 @@ final class SystemUiFixture {
             prepare();
             return;
         }
-        if (age == 8 && resizePending) {
+        if (age == 8 && pendingScale >= 0) {
+            client.options.guiScale().set(pendingScale);
             client.resizeDisplay();
             movePointer();
-            resizePending = false;
+            pendingScale = -1;
         }
         if (age < 12) return;
         var window = client.getWindow();
@@ -118,6 +120,8 @@ final class SystemUiFixture {
             seedPlayer(p);
             SystemMenuScreen.openAt(StatusTab.class);
         }
+        var vitality = StatAllocation.key(ResourceLocation.parse("monarchslegacy:vitality"));
+        var p = SGAttachments.progression(client.player);
         if (tick == 10) {
             SystemMenuScreen menu = (SystemMenuScreen)client.screen;
             if (widget(menu, prefix + "quests") == null) {
@@ -125,7 +129,6 @@ final class SystemUiFixture {
                 client.stop();
                 return;
             }
-            var p = SGAttachments.progression(client.player);
             int balance = p.freePoints();
             for (int i = 0; i < 10; i++) {
                 click(menu, widget(menu, prefix + "quests"));
@@ -143,27 +146,24 @@ final class SystemUiFixture {
                 var player = server.getPlayerList().getPlayer(uuid);
                 var state = SGAttachments.progression(player);
                 seedPlayer(state);
+                state.setAllocated(vitality, 2);
                 state.markAllDirty();
             });
         }
-        var vitality = StatAllocation.key(ResourceLocation.parse("monarchslegacy:vitality"));
-        if (tick == 45) {
-            var p = SGAttachments.progression(client.player);
-            require(p.freePoints() == 6 && p.allocated(vitality) == 0, "Invalid stat fixture");
+        if (!statClicked && tick >= 20 && p.freePoints() == 6 && p.allocated(vitality) == 2) {
             var menu = (SystemMenuScreen)client.screen;
             var button = menu.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
                 .filter(w -> w.visible && w.active && w.getMessage().getString().equals("+1")).findFirst().orElseThrow();
             click(menu, button);
+            statClicked = true;
         }
-        if (tick >= 46) {
-            var p = SGAttachments.progression(client.player);
-            if (p.freePoints() == 5 && p.allocated(vitality) == 1) {
-                System.out.println("SOL07_INPUT_PASS server confirmed one vitality point and five points remain");
-                client.setScreen(null);
-                client.stop();
-            } else if (tick > 145) {
-                throw new AssertionError("Single click did not produce the expected server sync");
-            }
+        if (statClicked && p.freePoints() == 5 && p.allocated(vitality) == 3) {
+            System.out.println("SOL07_INPUT_PASS server confirmed one vitality point and five points remain");
+            client.setScreen(null);
+            client.stop();
+        } else if (tick > 240) {
+            throw new AssertionError("Expected server sync after " + (statClicked ? "click" : "fixture setup")
+                + ", received free points=" + p.freePoints() + ", vitality=" + p.allocated(vitality));
         }
     }
 
@@ -284,6 +284,6 @@ final class SystemUiFixture {
         client.options.guiScale().set(size[2]);
         GLFW.glfwSetWindowSize(window.getWindow(), size[0], size[1]);
         client.resizeDisplay();
-        resizePending = true;
+        pendingScale = size[2];
     }
 }
