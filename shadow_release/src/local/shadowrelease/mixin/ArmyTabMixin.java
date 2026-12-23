@@ -13,6 +13,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import local.shadowrelease.ShadowRelease;
+import local.shadowrelease.client.systemui.MenuLayout;
+import local.shadowrelease.client.systemui.MenuSkin;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,6 +29,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -62,14 +66,14 @@ public abstract class ArmyTabMixin {
         shadowrelease$star = null;
         if (!ShadowRelease.local()) return;
         Font font = Minecraft.getInstance().font;
-        String label = "Управление";
+        Component label = Component.translatable("gui.shadowrelease.system.army.manage");
         int managementWidth = shadowrelease$managementWidth(font);
         int x = left + width - managementWidth;
         int y = x < toggle.getRight() + 3 ? top + 15 : top;
-        add.accept(SystemButton.builder(Component.literal(label),
+        add.accept(SystemButton.builder(label,
             button -> ShadowRelease.open(selectedSoldier(), squad, query, roles, summonedOnly))
             .bounds(x, y, managementWidth, 12).primary()
-            .tooltip(Tooltip.create(Component.literal("Составы для призыва, избранное и сравнение теней"))).build());
+            .tooltip(Tooltip.create(Component.translatable("gui.shadowrelease.system.army.manage_help"))).build());
 
         int right = special.getRight();
         int buttonWidth = 13;
@@ -85,7 +89,7 @@ public abstract class ArmyTabMixin {
 
     @Unique
     private static int shadowrelease$managementWidth(Font font) {
-        return font.width("Управление") + 8;
+        return font.width(Component.translatable("gui.shadowrelease.system.army.manage")) + 8;
     }
 
     @ModifyArg(method = "init", at = @At(value = "INVOKE",
@@ -97,9 +101,43 @@ public abstract class ArmyTabMixin {
         return left + width - reserved < toggle.getRight() ? Math.max(12, original - reserved) : original;
     }
 
+    @ModifyVariable(method = "renderHeadcount", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+    private int shadowrelease$leaveRoomForManagement(int width) {
+        if (!ShadowRelease.local()) return width;
+        int button = shadowrelease$managementWidth(Minecraft.getInstance().font);
+        return left + width - button >= toggle.getRight() + 3 ? width - button - 5 : width;
+    }
+
     @Inject(method = "sync", at = @At("TAIL"))
     private void shadowrelease$sync(CallbackInfo ci) {
         if (shadowrelease$button != null) shadowrelease$updateButtons();
+        shadowrelease$labelSummons();
+    }
+
+    @Unique
+    private void shadowrelease$labelSummons() {
+        var mod = "gui.shadowrelease.system.army.";
+        var all = squad == 0 ? Component.translatable(mod + "army") : Component.translatable(mod + "squad", ArmyView.roman(squad));
+        shadowrelease$labelSummon(toggle, all, Component.translatable(mod + (squad == 0 ? "army_short" : "squad_short"),
+            ArmyView.roman(squad)));
+        if (summonOne.visible) {
+            var soldier = selectedSoldier();
+            if (soldier != null) shadowrelease$labelSummon(summonOne, Component.literal(soldier.name()), Component.translatable(mod + "shadow_short"));
+        }
+    }
+
+    @Unique
+    private static void shadowrelease$labelSummon(SystemButton button, Component target, Component shortTarget) {
+        boolean deployed = button.getMessage().getContents() instanceof TranslatableContents t
+            && t.getKey().endsWith(".dismiss_one");
+        String key = "gui.shadowrelease.system.army." + (deployed ? "recall" : "summon");
+        var label = Component.translatable(key, target);
+        button.setTooltip(Tooltip.create(label));
+        Font font = Minecraft.getInstance().font;
+        int room = button.getWidth() - 4;
+        var shortLabel = shortTarget.copy().append(deployed ? " −" : " +");
+        button.setMessage(font.width(label) <= room ? label :
+            Component.literal(MenuSkin.fit(font, shortLabel.getString(), room)));
     }
 
     @Unique
@@ -117,9 +155,7 @@ public abstract class ArmyTabMixin {
             starred ? "Снять звезду" : "В избранное · защита от удаления и приоритет призыва")));
         shadowrelease$button.setTooltip(Tooltip.create(Component.literal(!ready ? ShadowRelease.dataStatus() :
             starred ? "Сначала сними звезду" : "Удалить выбранную тень из армии навсегда")));
-        toggle.setTooltip(Tooltip.create(Component.literal(squad == 0 ?
-            "Ручной призыв всей армии. Активный состав применяется клавишей призыва." :
-            "Ручной призыв или отзыв этого отряда. Лимит общий для всех отрядов.")));
+
     }
 
     @Redirect(method = "lambda$init$3(Lcom/monarchslegacy/client/ui/SystemButton;)V",
@@ -149,14 +185,14 @@ public abstract class ArmyTabMixin {
             int y = top + 33 + (i - scroll) * 11;
             boolean favorite = ShadowRelease.starred(lines.get(i).id());
             int color = favorite ? 0xFFFFCF68 : 0xFF8895AC;
-            graphics.drawString(font, favorite ? "★" : "☆", left + 78, y + 1, SystemTheme.fade(color, fade), false);
+            graphics.drawString(font, favorite ? "★" : "☆", shadowrelease$starX() + 2, y + 1, SystemTheme.fade(color, fade), false);
         }
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void shadowrelease$rowStarClick(double x, double y, int button, int left, int top, int width, int height,
             CallbackInfoReturnable<Boolean> cir) {
-        if (button != 0 || !ShadowRelease.local() || x < left + 76 || x >= left + 88) return;
+        if (button != 0 || !ShadowRelease.local() || x < shadowrelease$starX() || x >= shadowrelease$starX() + 12) return;
         ShadowArmy current = army();
         if (current == null || current.isEmpty()) return;
         var rows = ArmyView.apply(lines(current, progression()), filter());
@@ -168,10 +204,15 @@ public abstract class ArmyTabMixin {
         }
     }
 
+    @Unique
+    private int shadowrelease$starX() {
+        return left + MenuLayout.armyLevelX(width) - 14;
+    }
+
     @Inject(method = "renderRowTooltip", at = @At("HEAD"), cancellable = true)
     private void shadowrelease$starTooltip(GuiGraphics graphics, Font font, ArmyView.Line line, int x, int y,
             CallbackInfo ci) {
-        if (!ShadowRelease.local() || x < left + 76 || x >= left + 88) return;
+        if (!ShadowRelease.local() || x < shadowrelease$starX() || x >= shadowrelease$starX() + 12) return;
         String text = !ShadowRelease.available() ? ShadowRelease.dataStatus() :
             ShadowRelease.starred(line.id()) ? "Снять звезду" : "В избранное";
         graphics.renderTooltip(font, Component.literal(text), x, y);

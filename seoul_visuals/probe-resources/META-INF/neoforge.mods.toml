@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "seoulvisualprobe"
+version = "0.1.0"
+displayName = "Проверка оформления Сеула"
+
+[[dependencies.seoulvisualprobe]]
+modId = "monarchslegacy"
+type = "required"
+versionRange = "[1.2.0]"
+ordering = "AFTER"
+side = "CLIENT"

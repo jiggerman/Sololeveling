@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="sol04probe"
+version="0.1.0"
+displayName="SOL-04 Synthetic Probe"

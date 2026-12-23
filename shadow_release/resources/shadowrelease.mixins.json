@@ -3,7 +3,35 @@
   "minVersion": "0.8",
   "package": "local.shadowrelease.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ArmyTabMixin", "ArmyStats", "ArmyKeyMixin", "ArmyServiceMixin", "ArmyOrdersAccess", "GateHintMixin",
-    "TrialAccess", "TrialWavesMixin", "TrialSummonMixin", "CastleWavesMixin", "PenaltyWavesMixin"],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "ArmyTabMixin",
+    "ArmyStats",
+    "ArmyKeyMixin",
+    "ArmyServiceMixin",
+    "ArmyOrdersAccess",
+    "GateHintMixin",
+    "SystemMenuMixin",
+    "SystemMenuAccess",
+    "SkillsTabMixin",
+    "SkillCardLineAccess",
+    "StatusTabMixin",
+    "StatEffectAccess",
+    "QuestsTabMixin",
+    "QuestLineMixin",
+    "TitlesTabMixin",
+    "TitleBoonAccess",
+    "ArmyLayoutMixin",
+    "ShopTabMixin",
+    "JournalTabMixin",
+    "HunterTreeLayoutMixin",
+    "HunterSpotAccess",
+    "TrialAccess",
+    "TrialWavesMixin",
+    "TrialSummonMixin",
+    "CastleWavesMixin",
+    "PenaltyWavesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

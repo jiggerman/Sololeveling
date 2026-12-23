@@ -19,6 +19,7 @@ public class Check {
     public static void main(String[] args) throws Exception {
         DungeonWavesTest.run();
         EncounterTest.run();
+        SystemUiCheck.run();
         var army = new ShadowArmy();
         var client = new ShadowArmy();
         var spider = soldier("Пещерный паук", 3);
