@@ -1,4 +1,8 @@
 {
+  "gui.shadowrelease.arise.stats": "Max HP %s  ·  Mana %s",
+  "gui.shadowrelease.arise.chance": "Chance %s%%  ·  Attempts %s",
+  "gui.shadowrelease.arise.hint": "[%s] Raise shadow",
+  "gui.shadowrelease.arise.unbound": "Bind the Arise key",
   "gui.shadowrelease.system.class": "Class",
   "gui.shadowrelease.system.xp_left": "Level %s in %s XP",
   "gui.shadowrelease.system.level": "LEVEL",

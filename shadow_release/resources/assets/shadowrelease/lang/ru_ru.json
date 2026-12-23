@@ -1,4 +1,8 @@
 {
+  "gui.shadowrelease.arise.stats": "Макс. ОЗ %s  ·  Мана %s",
+  "gui.shadowrelease.arise.chance": "Шанс %s%%  ·  Попыток %s",
+  "gui.shadowrelease.arise.hint": "[%s] Поднять тень",
+  "gui.shadowrelease.arise.unbound": "Назначьте клавишу поднятия",
   "gui.shadowrelease.system.class": "Класс",
   "gui.shadowrelease.system.xp_left": "До ур. %s — %s опыта",
   "gui.shadowrelease.system.level": "УРОВЕНЬ",

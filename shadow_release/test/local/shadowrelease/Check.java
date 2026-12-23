@@ -21,6 +21,7 @@ public class Check {
         DungeonWavesTest.run();
         EncounterTest.run();
         SystemUiCheck.run();
+        ShadowCardCheck.run();
         var army = new ShadowArmy();
         var client = new ShadowArmy();
         var spider = soldier("Пещерный паук", 3);

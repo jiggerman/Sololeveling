@@ -7,6 +7,8 @@
     "ArmyTabMixin",
     "ArmyStats",
     "ArmyKeyMixin",
+    "AriseKeyMixin",
+    "ExtractionTargetMixin",
     "ArmyServiceMixin",
     "ArmyOrdersAccess",
     "GateHintMixin",

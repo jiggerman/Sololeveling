@@ -3,12 +3,14 @@ package local.shadowrelease;
 import com.monarchslegacy.core.shadow.ShadowArmy;
 import com.monarchslegacy.core.shadow.ShadowSoldier;
 import local.shadowrelease.Formation.Preset;
+import local.shadowrelease.client.systemui.ShadowCards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
@@ -27,8 +29,10 @@ public final class ShadowRelease {
 
     private record Session(IntegratedServer server, UUID owner) {}
 
-    public ShadowRelease() {
+    public ShadowRelease(IEventBus modBus) {
         EliteMobs.register();
+        ShadowCards.register();
+        modBus.addListener(AriseTargetPayload::register);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             cachedSession = null;
             snapshot = null;
