@@ -19,6 +19,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import local.shadowrelease.client.systemui.MenuLayout.Rect;
 import local.shadowrelease.client.systemui.MenuSkin.Control;
+import local.shadowrelease.client.systemui.MenuSkin.FocusRegion;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import local.shadowrelease.mixin.StatEffectAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -47,11 +49,14 @@ public final class StatusPanel {
     private int scroll;
     private int detailScroll;
     private int detailLines;
-    private boolean overDetail;
-    private boolean overList;
     private boolean rowsPlaced;
     private ResourceKey<StatType> selected;
     private ResourceKey<StatType> described;
+    private ResourceKey<StatType> hoveredPreview;
+    private FocusRegion detailFocus;
+    private MenuLayout.StatusRows layout;
+    private int lastMouseX = Integer.MIN_VALUE;
+    private int lastMouseY = Integer.MIN_VALUE;
 
     public void init(Rect rect, Consumer<AbstractWidget> add, BiConsumer<ResourceKey<StatType>, Integer> allocate) {
         body = rect;
@@ -67,10 +72,12 @@ public final class StatusPanel {
             add.accept(row.one);
             add.accept(row.five);
         }
+        detailFocus = new FocusRegion(Component.translatable(UI + "stat_details"), () -> {});
+        add.accept(detailFocus);
     }
 
-    private void measure() {
-        var layout = MenuLayout.statusRows(body, rows.size());
+    private void measure(Font font) {
+        layout = MenuLayout.statusRows(body, rows.size(), font.lineHeight);
         rowHeight = layout.rowHeight();
         count = layout.count();
         list = layout.list();
@@ -83,15 +90,15 @@ public final class StatusPanel {
         Font font = client.font;
         var progression = SGAttachments.progression(client.player);
         RegistryAccess access = client.level.registryAccess();
-        measure();
+        measure(font);
+        if (detailFocus != null) detailFocus.place(detail);
         rowsPlaced = true;
-        overList = list.contains(mx, my);
         identity(graphics, font, progression, access, mx, my);
-        graphics.drawString(font, Component.translatable(STATUS + "stats"), body.x(), list.y() - 12, MenuSkin.TEXT, false);
+        graphics.drawString(font, Component.translatable(STATUS + "stats"), body.x(), layout.heading(), MenuSkin.TEXT, false);
         Component points = HunterProgression.earnsExperience(progression)
             ? Component.translatable(UI + "free", progression.freePoints()) : Component.literal("—");
         String balance = MenuSkin.fit(font, points.getString(), body.width() / 2);
-        graphics.drawString(font, balance, body.right() - font.width(balance), list.y() - 12, MenuSkin.LIGHT, false);
+        graphics.drawString(font, balance, body.right() - font.width(balance), layout.heading(), MenuSkin.LIGHT, false);
         Row highlighted = null;
         Row keyboard = null;
         Row first = null;
@@ -103,12 +110,17 @@ public final class StatusPanel {
             if (!visible) continue;
             if (first == null) first = row;
             if (selected == null) selected = row.holder.key();
-            if (overList && my >= y && my < y + rowHeight) highlighted = row;
+            if (list.contains(mx, my) && my >= y && my < y + rowHeight) highlighted = row;
             if (row.focus.isFocused() || row.one.isFocused() || row.five.isFocused()) keyboard = row;
         }
-        Row target = highlighted != null ? highlighted : keyboard;
+        boolean pointerMoved = mx != lastMouseX || my != lastMouseY;
+        lastMouseX = mx;
+        lastMouseY = my;
+        if (highlighted != null && (pointerMoved || keyboard == null)) hoveredPreview = highlighted.holder.key();
+        Row target = pointerMoved && highlighted != null ? highlighted : keyboard;
         if (target == null) {
-            target = rows.stream().filter(row -> row.holder.key().equals(selected)).findFirst().orElse(first);
+            var key = hoveredPreview == null ? selected : hoveredPreview;
+            target = rows.stream().filter(row -> row.holder.key().equals(key)).findFirst().orElse(first);
         }
         for (int index = scroll; index < scroll + count; index++) {
             var row = rows.get(index);
@@ -120,7 +132,7 @@ public final class StatusPanel {
             } else {
                 graphics.fill(body.x(), y + rowHeight - 1, body.right(), y + rowHeight, MenuSkin.LINE);
             }
-            int textY = y + (rowHeight - 8) / 2;
+            int textY = y + (rowHeight - font.lineHeight) / 2;
             int valueRight = body.right() - (row.one.visible ? 52 : 8);
             int icon = iconIndex(row.holder.key().location());
             if (icon >= 0) graphics.blit(ICONS, body.x() + 5, y + (rowHeight - 9) / 2, icon * 9, 0, 9, 9, 45, 9);
@@ -131,6 +143,7 @@ public final class StatusPanel {
             graphics.drawString(font, label, labelX, textY, MenuSkin.TEXT, false);
             graphics.drawString(font, value, valueRight - valueWidth, textY, MenuSkin.TEXT, false);
         }
+        MenuSkin.scrollbar(graphics, list, scroll, count, rows.size());
         drawDetails(graphics, font, target, progression, access, mx, my);
     }
 
@@ -154,13 +167,13 @@ public final class StatusPanel {
             access.registry(SGRegistries.PLAYER_CLASS).map(registry -> registry.get(key))).orElse(null);
         var equipped = SGAttachments.hunterRecord(client.player).equipped().flatMap(key ->
             access.registry(SGRegistries.TITLE).map(registry -> registry.get(key))).orElse(null);
-        int left = body.x(), right = body.right(), top = body.y();
+        int left = body.x(), right = body.right(), top = body.y(), step = layout.step();
         int reserved = Math.min(body.width() / 3, 92);
         labelValue(graphics, font, STATUS + "name", client.player.getName(), left, top, body.width() - reserved, mx, my);
-        labelValue(graphics, font, UI + "class", SystemViewModel.className(progression, definition), left, top + 11,
+        labelValue(graphics, font, UI + "class", SystemViewModel.className(progression, definition), left, top + step,
             body.width() - reserved, mx, my);
         labelValue(graphics, font, STATUS + "title", equipped == null ? Component.literal("—") :
-            Component.translatable(equipped.translation()), left, top + 22, body.width() - reserved, mx, my);
+            Component.translatable(equipped.translation()), left, top + 2 * step, body.width() - reserved, mx, my);
 
         String badge = Component.translatable(UI + (progression.isPlayer() ? "level" : "power")).getString();
         badge = MenuSkin.fit(font, badge, reserved);
@@ -169,29 +182,30 @@ public final class StatusPanel {
             progression.isMeasured() ? Integer.toString(HunterPower.effectiveLevel(progression, access)) : "—";
         graphics.pose().pushPose();
         try {
-            graphics.pose().translate(right - font.width(level) * 2, top + 12, 0);
+            graphics.pose().translate(right - font.width(level) * 2, top + step, 0);
             graphics.pose().scale(2, 2, 1);
             graphics.drawString(font, level, 0, 0, MenuSkin.TEXT, false);
         } finally {
             graphics.pose().popPose();
         }
 
-        if (progression.isPlayer() && definition != null && body.width() > 200) {
+        if (progression.isPlayer() && definition != null) {
             long[] xp = definition.levelProgress(progression.level(), progression.experience());
             String xpText = xp[1] > 0 ? xp[0] + " / " + xp[1] :
                 Component.translatable("system.monarchslegacy.level.max").getString();
-            if (font.width(xpText) <= reserved) graphics.drawString(font, xpText, right - font.width(xpText), top + 29, MenuSkin.MUTED, false);
+            labelValue(graphics, font, MENU + "experience", Component.literal(xpText),
+                left, top + 3 * step, body.width(), mx, my);
         }
-        graphics.fill(left, top + 36, right, top + 37, MenuSkin.LINE);
-        bar(graphics, font, "HP", client.player.getHealth(), client.player.getMaxHealth(), top + 38, 0xffff8297);
-        bar(graphics, font, "MP", progression.mana(), ManaService.maxMana(progression, client.player), top + 49, MenuSkin.LIGHT);
+        graphics.fill(left, layout.identityDivider(), right, layout.identityDivider() + 1, MenuSkin.LINE);
+        bar(graphics, font, "HP", client.player.getHealth(), client.player.getMaxHealth(), layout.facts(), 0xffff8297);
+        bar(graphics, font, "MP", progression.mana(), ManaService.maxMana(progression, client.player), layout.facts() + step, MenuSkin.LIGHT);
         labelValue(graphics, font, STATUS + "fatigue", Component.literal(StatEffectAccess.number(progression.fatigue())),
-            left, top + 60, body.width() / 2, mx, my);
+            left, layout.facts() + 2 * step, body.width() / 2, mx, my);
         Component rank = progression.rank().<Component>map(value -> Component.translatable(value.translationKey()))
             .orElseGet(() -> Component.translatable(STATUS + "rank").append("  —"));
         String rankText = MenuSkin.fit(font, rank.getString(), body.width() / 2);
-        graphics.drawString(font, rankText, right - font.width(rankText), top + 60, MenuSkin.MUTED, false);
-        graphics.fill(left, top + 70, right, top + 71, MenuSkin.LINE);
+        graphics.drawString(font, rankText, right - font.width(rankText), layout.facts() + 2 * step, MenuSkin.MUTED, false);
+        graphics.fill(left, layout.statsDivider(), right, layout.statsDivider() + 1, MenuSkin.LINE);
     }
 
     private static void labelValue(GuiGraphics g, Font f, String key, Component value, int x, int y, int room, int mx, int my) {
@@ -225,7 +239,6 @@ public final class StatusPanel {
             detailScroll = 0;
             described = current;
         }
-        overDetail = detail.contains(mx, my);
         List<Component> text = new ArrayList<>();
         if (row == null) {
             text.add(Component.translatable(UI + "no_stats"));
@@ -233,14 +246,23 @@ public final class StatusPanel {
             var preview = row.preview(p, access);
             var stat = row.holder.value();
             Component reason = restriction(stat, preview, p);
-            Component next = Component.translatable(UI + "next", row.name(), StatEffectAccess.number(preview.raw()),
-                StatEffectAccess.number(stat.clamp(preview.raw() + 1)), preview.nextCost());
             if (stat.acceptsPoints() && !preview.capped() && HunterProgression.earnsExperience(p)) {
-                if ((row.five.isMouseOver(mx, my) || row.five.isFocused())) text.add(Component.translatable(UI + "next_only").withColor(MenuSkin.LIGHT));
-                text.add(next.copy().withColor(MenuSkin.LIGHT));
-                for (var link : preview.links()) {
+                boolean five = row.five.isMouseOver(mx, my) || row.five.isFocused();
+                var plan = five && reason == null ? row.plan(p.freePoints()) : null;
+                boolean batch = plan != null && plan.points() > 0;
+                if (five && !batch) text.add(Component.translatable(UI + "next_only").withColor(MenuSkin.LIGHT));
+                double predicted = batch ? plan.result().raw() : stat.clamp(preview.raw() + 1);
+                text.add(Component.translatable(batch ? UI + "batch" : UI + "next", row.name(),
+                    StatEffectAccess.number(preview.raw()), StatEffectAccess.number(predicted),
+                    batch ? plan.cost() : preview.nextCost()).withColor(MenuSkin.LIGHT));
+                for (int i = 0; i < preview.links().size(); i++) {
+                    var link = preview.links().get(i);
+                    double gain = batch ? plan.result().links().get(i).total() - link.total() : link.nextPoint();
                     text.add(Component.translatable(UI + "effect", StatEffectAccess.name(link.attribute()),
-                        preciseAmount(link.attribute(), link.nextPoint())).withColor(MenuSkin.TEXT));
+                        preciseAmount(link.attribute(), gain)).withColor(MenuSkin.TEXT));
+                }
+                if (batch ? plan.milestone() : preview.links().stream().anyMatch(StatPreview.Link::nextMilestone)) {
+                    text.add(Component.translatable(UI + "threshold").withColor(MenuSkin.WARNING));
                 }
             } else {
                 text.add(row.name().copy().withColor(MenuSkin.LIGHT));
@@ -270,11 +292,7 @@ public final class StatusPanel {
             FormattedCharSequence line = lines.get(i + detailScroll);
             graphics.drawString(font, line, detail.x() + 6, detail.y() + 4 + i * step, MenuSkin.TEXT, false);
         }
-        if (detailLines > 0) {
-            int h = Math.max(3, (detail.height() - 4) * visible / lines.size());
-            int y = detail.y() + 2 + (detail.height() - h - 4) * detailScroll / detailLines;
-            graphics.fill(detail.right() - 3, y, detail.right() - 2, y + h, MenuSkin.LINE);
-        }
+        MenuSkin.scrollbar(graphics, detail, detailScroll, visible, lines.size());
     }
 
     static String preciseAmount(ResourceLocation attribute, double amount) {
@@ -305,20 +323,56 @@ public final class StatusPanel {
         if (index >= rows.size()) return false;
         Row row = rows.get(index);
         if (row.one.isMouseOver(mx, my) || row.five.isMouseOver(mx, my)) return false;
-        selected = row.holder.key();
+        select(row.holder.key());
         return true;
     }
 
-    public boolean wheel(double delta) {
+    private void select(ResourceKey<StatType> key) {
+        selected = key;
+        hoveredPreview = null;
+    }
+
+    public boolean wheel(double x, double y, double delta) {
+        if (list == null || detail == null) return false;
         int step = -(int)Math.signum(delta);
-        if (overDetail && detailLines > 0) {
+        if (detail.contains(x, y) && detailLines > 0) {
             detailScroll = Math.clamp(detailScroll + step, 0, detailLines);
             return true;
         }
-        if (overList && rows.size() > count) {
-            scroll = Math.clamp(scroll + step, 0, rows.size() - count);
-            rowsPlaced = false;
-            for (Row row : rows) row.hide();
+        if (list.contains(x, y) && rows.size() > count) {
+            scroll = ScrollRange.clamp(scroll + step, rows.size(), count);
+            invalidateRows();
+            return true;
+        }
+        return false;
+    }
+
+    private void invalidateRows() {
+        rowsPlaced = false;
+        for (Row row : rows) row.hide();
+    }
+
+    public boolean keyAt(int key, GuiEventListener focused) {
+        if (focused == null || detail == null) return false;
+        if (focused == detailFocus) {
+            int step = ScrollRange.keyDelta(key, Math.max(1, detail.height() / layout.step()));
+            if (step == 0) return false;
+            detailScroll = Math.clamp(detailScroll + step, 0, detailLines);
+            return true;
+        }
+        int delta = ScrollRange.keyDelta(key, count);
+        if (delta == 0) return false;
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (focused != row.focus && focused != row.one && focused != row.five) continue;
+            int next = Math.clamp(i + delta, 0, rows.size() - 1);
+            int position = ScrollRange.reveal(scroll, next, rows.size(), count);
+            if (position != scroll) {
+                scroll = position;
+                invalidateRows();
+            }
+            select(rows.get(next).holder.key());
+            client.screen.setFocused(rows.get(next).focus);
             return true;
         }
         return false;
@@ -334,11 +388,13 @@ public final class StatusPanel {
         private double placed = Double.NaN;
         private StatPreview.Preview preview;
         private Component shownReason;
+        private int planBudget = -1;
+        private StatPlan plan;
 
         private Row(Reference<StatType> holder, BiConsumer<ResourceKey<StatType>, Integer> allocate) {
             this.holder = holder;
             accepts = holder.value().acceptsPoints();
-            focus = new Control(name(), () -> selected = holder.key(), true) {
+            focus = new Control(name(), () -> select(holder.key()), true) {
                 @Override protected void renderWidget(GuiGraphics g, int mx, int my, float tick) {
                     if (isFocused()) {
                         MenuSkin.outline(g, new Rect(getX(), getY(), getWidth(), getHeight()), MenuSkin.TEXT);
@@ -356,7 +412,7 @@ public final class StatusPanel {
                 var p = SGAttachments.progression(client.player);
                 var preview = preview(p, client.level.registryAccess());
                 if (restriction(holder.value(), preview, p) == null) {
-                    selected = holder.key();
+                    select(holder.key());
                     allocate.accept(holder.key(), number);
                 }
             }, false);
@@ -371,8 +427,17 @@ public final class StatusPanel {
                 base = nextBase;
                 placed = nextPlaced;
                 preview = StatPreview.of(holder.value(), base, placed);
+                planBudget = -1;
             }
             return preview;
+        }
+
+        private StatPlan plan(int budget) {
+            if (planBudget != budget) {
+                plan = StatPlan.of(5, budget, preview, add -> StatPreview.of(holder.value(), base, placed + add));
+                planBudget = budget;
+            }
+            return plan;
         }
 
         private void hide() {

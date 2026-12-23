@@ -6,6 +6,8 @@ import com.monarchslegacy.core.stat.StatType;
 import java.util.function.Consumer;
 import local.shadowrelease.client.systemui.MenuLayout.Rect;
 import local.shadowrelease.client.systemui.StatusPanel;
+import local.shadowrelease.client.systemui.TabInput;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.resources.ResourceKey;
@@ -17,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = StatusTab.class, remap = false)
-public abstract class StatusTabMixin implements SystemTab {
+public abstract class StatusTabMixin implements SystemTab, TabInput {
     @Shadow private static void allocate(ResourceKey<StatType> stat, int amount) { throw new AssertionError(); }
     @Unique private final StatusPanel shadowrelease$statusPanel = new StatusPanel();
 
@@ -38,7 +40,11 @@ public abstract class StatusTabMixin implements SystemTab {
         return shadowrelease$statusPanel.click(mx, my, button);
     }
 
-    @Override public boolean mouseScrolled(double delta, int x, int y, int w, int h) {
-        return shadowrelease$statusPanel.wheel(delta);
+    @Override public boolean scrollAt(double x, double y, double delta) {
+        return shadowrelease$statusPanel.wheel(x, y, delta);
+    }
+
+    @Override public boolean keyAt(int key, GuiEventListener focused) {
+        return shadowrelease$statusPanel.keyAt(key, focused);
     }
 }

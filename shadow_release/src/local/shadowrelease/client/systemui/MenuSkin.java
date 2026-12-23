@@ -63,6 +63,23 @@ public final class MenuSkin {
         }
     }
 
+    public static void scrollbar(GuiGraphics graphics, Rect viewport, int top, int visible, int total) {
+        if (visible <= 0 || total <= visible || viewport.height() < 5) return;
+        int h = Math.max(4, viewport.height() * visible / total);
+        int y = viewport.y() + (viewport.height() - h) * top / (total - visible);
+        graphics.fill(viewport.right() - 2, viewport.y(), viewport.right() - 1, viewport.bottom(), LINE);
+        graphics.fill(viewport.right() - 2, y, viewport.right() - 1, y + h, LIGHT);
+    }
+
+    /** A keyboard focus stop for a region that draws its own contents. */
+    public static final class FocusRegion extends Control {
+        public FocusRegion(Component message, Runnable action) { super(message, action, true); }
+
+        @Override protected void renderWidget(GuiGraphics graphics, int mx, int my, float tick) {
+            if (isFocused()) outline(graphics, new Rect(getX(), getY(), getWidth(), getHeight()), LIGHT);
+        }
+    }
+
     public static class Control extends AbstractButton {
         private final Runnable action;
         private final boolean navigation;

@@ -11,7 +11,7 @@ public record MenuLayout(Rect frame, Rect heading, Rect body, Rect footer, Rect 
         int pad = Math.min(!status && width <= 329 ? 7 : 10, panelWidth / 16);
         int headingWidth = Math.min(panelWidth - 2 * pad, status ? panelWidth * 11 / 20 : 320);
         int headingHeight = panelHeight >= 290 ? 28 : 20;
-        int bodyY = y + headingHeight + 20;
+        int bodyY = y + headingHeight + (status && panelHeight < 290 ? 14 : 20);
         int navY = y + panelHeight - 22;
         int footerY = navY - 16;
         return new MenuLayout(new Rect(x, y, panelWidth, panelHeight),
@@ -21,17 +21,25 @@ public record MenuLayout(Rect frame, Rect heading, Rect body, Rect footer, Rect 
             new Rect(x + pad, navY, panelWidth - 2 * pad, 15));
     }
 
-    public static StatusRows statusRows(Rect body, int rows) {
-        int detailHeight = Math.clamp(body.height() / 5, 23, 80);
-        int room = Math.max(0, body.height() - 85 - detailHeight);
-        int rowHeight = Math.clamp(room / 5, 11, 23);
+    public static StatusRows statusRows(Rect body, int rows, int fontHeight) {
+        int step = fontHeight + 1;
+        int identityDivider = 4 * step;
+        int facts = identityDivider + 3;
+        int statsDivider = facts + 3 * step;
+        int heading = statsDivider + 3;
+        int start = heading + step + 2;
+        int detailHeight = Math.clamp(body.height() < 170 ? 2 * step + 4 : body.height() / 5, 2 * step + 4, 80);
+        int room = Math.max(0, body.height() - start - 3 - detailHeight);
+        int rowHeight = Math.clamp(room / 5, Math.max(11, step + 1), Math.max(23, step + 1));
         int count = Math.min(rows, room / rowHeight);
-        Rect list = new Rect(body.x(), body.y() + 82, body.width(), count * rowHeight);
+        Rect list = new Rect(body.x(), body.y() + start, body.width(), count * rowHeight);
         int detailY = list.bottom() + 3;
-        return new StatusRows(list, new Rect(body.x(), detailY, body.width(), Math.max(0, body.bottom() - detailY)), rowHeight, count);
+        return new StatusRows(list, new Rect(body.x(), detailY, body.width(), Math.max(0, body.bottom() - detailY)),
+            rowHeight, count, step, body.y() + identityDivider, body.y() + facts, body.y() + statsDivider, body.y() + heading);
     }
 
-    public record StatusRows(Rect list, Rect detail, int rowHeight, int count) {}
+    public record StatusRows(Rect list, Rect detail, int rowHeight, int count, int step, int identityDivider,
+                             int facts, int statsDivider, int heading) {}
 
     public static int armyListWidth(int contentWidth) {
         return Math.max(122, contentWidth - 145);

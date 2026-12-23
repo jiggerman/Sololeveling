@@ -12,6 +12,8 @@
     "GateHintMixin",
     "SystemMenuMixin",
     "SystemMenuAccess",
+    "SkillsTabMixin",
+    "SkillCardLineAccess",
     "StatusTabMixin",
     "StatEffectAccess",
     "QuestsTabMixin",

@@ -13,11 +13,13 @@ import java.util.List;
 import local.shadowrelease.client.systemui.MenuLayout;
 import local.shadowrelease.client.systemui.MenuLayout.Rect;
 import local.shadowrelease.client.systemui.MenuSkin;
+import local.shadowrelease.client.systemui.TabInput;
 import local.shadowrelease.client.systemui.MenuSkin.Control;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -173,7 +175,7 @@ public abstract class SystemMenuMixin extends Screen {
         if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
         shadowrelease$refreshAccess();
         MenuSkin.frame(graphics, shadowrelease$layout, font, tabs.get(activeTab).title());
-        if (shadowrelease$status()) {
+        if (shadowrelease$earlyTab(tabs.get(activeTab))) {
             Rect body = shadowrelease$layout.body();
             tabs.get(activeTab).render(graphics, body.x(), body.y(), body.width(), body.height(), mx, my, MenuSkin.LIGHT, 1);
         }
@@ -245,14 +247,33 @@ public abstract class SystemMenuMixin extends Screen {
             cir.setReturnValue(true);
         } else if (!shadowrelease$layout.body().contains(x, y)) {
             cir.setReturnValue(false);
+        } else if (tabs.get(activeTab) instanceof TabInput input) {
+            cir.setReturnValue(input.scrollAt(x, y, dy));
         }
+    }
+
+    @Unique
+    private static boolean shadowrelease$earlyTab(SystemTab tab) {
+        return tab instanceof StatusTab || tab instanceof TabInput input && input.beforeWidgets();
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (shadowrelease$layout != null && tabs.get(activeTab) instanceof TabInput input) {
+            if (key == GLFW.GLFW_KEY_ESCAPE && input.dismiss(getFocused())) {
+                setFocused(null);
+                return true;
+            }
+            if (input.keyAt(key, getFocused())) return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
     }
 
     @Redirect(method = "render", at = @At(value = "INVOKE",
         target = "Lcom/monarchslegacy/client/screen/SystemTab;render(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIID)V"))
     private void shadowrelease$renderTab(SystemTab tab, GuiGraphics graphics, int x, int y, int w, int h,
                                          int mx, int my, int accent, double openness) {
-        if (!(tab instanceof StatusTab)) tab.render(graphics, x, y, w, h, mx, my, accent, openness);
+        if (!shadowrelease$earlyTab(tab)) tab.render(graphics, x, y, w, h, mx, my, accent, openness);
     }
 
     @Redirect(method = "mouseClicked", at = @At(value = "INVOKE",
