@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "local.seoultraffic.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["VehicleRendererMixin"],
+  "injectors": {"defaultRequire": 1}
+}
