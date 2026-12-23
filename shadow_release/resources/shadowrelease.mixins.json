@@ -13,7 +13,9 @@
     "SystemMenuMixin",
     "SystemMenuAccess",
     "StatusTabMixin",
-    "StatEffectAccess"
+    "StatEffectAccess",
+    "QuestsTabMixin",
+    "QuestLineMixin"
   ],
   "injectors": {
     "defaultRequire": 1
