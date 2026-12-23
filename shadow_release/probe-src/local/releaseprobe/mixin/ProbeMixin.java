@@ -17,12 +17,31 @@ public abstract class ProbeMixin {
         if (!Arrays.stream(tab.getDeclaredFields()).anyMatch(f -> f.getName().equals("shadowrelease$button"))) {
             throw new AssertionError("Delete button missing");
         }
-        check(tab, "$rowStarClick", "$rowStars", "$starTooltip", "$searchWidth", "$nameWidth", "$manualToggle",
+        check(tab, "$rowStarClick", "$rowStars", "$starTooltip", "$searchWidth", "$nameWidth", "$manualToggle", "$wrapSpecial", "$armySearch",
             "health$shadowrelease", "attack$shadowrelease", "progression$shadowrelease");
         check(Class.forName("com.monarchslegacy.client.SGClient", false, loader), "$shortcut");
         check(Class.forName("com.monarchslegacy.core.shadow.ShadowArmyService", false, loader),
             "$order", "$assignment", "orders$shadowrelease");
         check(Class.forName("com.monarchslegacy.core.gate.GateService", false, loader), "$gateHint");
+        check(Class.forName("com.monarchslegacy.client.screen.SystemMenuScreen", false, loader),
+            "$measure", "$frame", "$contentHeight", "$renderTab", "$navClick", "keyPressed");
+        check(Class.forName("com.monarchslegacy.client.screen.StatusTab", false, loader),
+            "$layoutStatus", "$renderStatus");
+        check(Class.forName("com.monarchslegacy.client.screen.QuestsTab", false, loader), "$renderQuests", "init", "scrollAt");
+        Class.forName("com.monarchslegacy.client.screen.QuestsTab$Row", false, loader);
+        if (!java.lang.reflect.Modifier.isPublic(
+            Class.forName("com.monarchslegacy.client.screen.StatEffectText", false, loader).getModifiers())) {
+            throw new AssertionError("StatEffectText is inaccessible to the client invoker");
+        }
+        check(Class.forName("com.monarchslegacy.client.screen.TitlesTab", false, loader), "$titles", "$stockActivate", "init", "keyAt");
+        check(Class.forName("com.monarchslegacy.client.screen.ShopTab", false, loader), "$stockRender", "$cartClick", "$sortLabel", "$sortBounds");
+        check(Class.forName("com.monarchslegacy.client.screen.SkillsTab", false, loader),
+            "$skillsInit", "$renderSkills", "$slotAt", "$passiveAt");
+        check(Class.forName("com.monarchslegacy.client.screen.SkillsTab$CardLine", false, loader), "$text", "$colour");
+        check(Class.forName("com.monarchslegacy.client.screen.JournalTab", false, loader), "$journal", "init", "keyAt");
+        check(Class.forName("com.monarchslegacy.client.screen.HunterTreeTab", false, loader), "$treeRender", "$nodeDetail", "$chosenNode", "$previewNode", "init", "keyAt");
+        check(Class.forName("com.monarchslegacy.client.screen.HunterTreeTab$Spot", false, loader), "$node", "$x", "$y");
+        Class.forName("com.monarchslegacy.client.screen.BoonText", false, loader);
         Class.forName("local.shadowrelease.ManagementScreen", false, loader);
         Class.forName("local.shadowrelease.ShadowRelease", false, loader);
         System.out.println("SHADOWRELEASE_PROBE_PASS ArmyTab SGClient ShadowArmyService GateService");
