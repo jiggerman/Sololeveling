@@ -91,5 +91,14 @@
   "gui.shadowrelease.system.hunter.confirm_reset": "Подтвердить сброс специализации",
   "gui.shadowrelease.system.skills.current": "Сейчас в ячейке: %s",
   "gui.shadowrelease.system.hunter.prerequisite": "Сначала откройте любой узел ветки «%s» на ступени %s",
-  "gui.shadowrelease.system.hunter.shortage": "Не хватает очков: %s"
+  "gui.shadowrelease.system.hunter.shortage": "Не хватает очков: %s",
+  "shadowrelease.elite.knight": "[Элитный рыцарь] %s",
+  "shadowrelease.elite.mage": "[Элитный маг] %s",
+  "shadowrelease.elite.centipede": "[Элитная сороконожка] %s",
+  "shadowrelease.elite.berserker": "[Берсерк] %s",
+  "shadowrelease.elite.guard": "[Страж] %s",
+  "shadowrelease.elite.hunter": "[Охотник] %s",
+  "shadowrelease.elite.commander": "[Командир] %s",
+  "shadowrelease.ambush": "Засада! Следи за флангами.",
+  "shadowrelease.sand": "Под песком что-то движется."
 }

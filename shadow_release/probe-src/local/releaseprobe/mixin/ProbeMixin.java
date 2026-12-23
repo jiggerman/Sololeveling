@@ -23,6 +23,13 @@ public abstract class ProbeMixin {
         check(Class.forName("com.monarchslegacy.core.shadow.ShadowArmyService", false, loader),
             "$order", "$assignment", "orders$shadowrelease");
         check(Class.forName("com.monarchslegacy.core.gate.GateService", false, loader), "$gateHint");
+        check(Class.forName("com.monarchslegacy.core.dungeon.trial.TrialDirector", false, loader),
+                "$trialWaves", "$trialEvents", "$trialCredit");
+        check(Class.forName("com.monarchslegacy.core.dungeon.trial.TrialDirector$Trial", false, loader),
+                "$machine", "$kinds", "$owner");
+        check(Class.forName("com.monarchslegacy.core.penalty.PenaltyZoneService", false, loader), "$penaltyWaves");
+        check(Class.forName("com.monarchslegacy.core.spell.SummonEffect", false, loader), "$trialSummon");
+        check(Class.forName("com.monarchslegacy.core.dungeon.castle.CastleTower", false, loader), "$castleWaves");
         check(Class.forName("com.monarchslegacy.client.screen.SystemMenuScreen", false, loader),
             "$measure", "$frame", "$contentHeight", "$renderTab", "$navClick", "keyPressed");
         check(Class.forName("com.monarchslegacy.client.screen.StatusTab", false, loader),

@@ -24,7 +24,12 @@
     "ShopTabMixin",
     "JournalTabMixin",
     "HunterTreeLayoutMixin",
-    "HunterSpotAccess"
+    "HunterSpotAccess",
+    "TrialAccess",
+    "TrialWavesMixin",
+    "TrialSummonMixin",
+    "CastleWavesMixin",
+    "PenaltyWavesMixin"
   ],
   "injectors": {
     "defaultRequire": 1
