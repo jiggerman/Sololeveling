@@ -23,6 +23,8 @@ public abstract class ProbeMixin {
         check(Class.forName("com.monarchslegacy.core.shadow.ShadowArmyService", false, loader),
             "$order", "$assignment", "orders$shadowrelease");
         check(Class.forName("com.monarchslegacy.core.gate.GateService", false, loader), "$gateHint");
+        check(Class.forName("com.monarchslegacy.core.quest.district.DistrictQuestService", false, loader),
+            "$courierTalk", "$courierTarget");
         check(Class.forName("com.monarchslegacy.core.quest.QuestService", false, loader),
             "$training", "$begin", "$countdown", "$warnings");
         check(Class.forName("com.monarchslegacy.core.dungeon.trial.TrialDirector", false, loader),

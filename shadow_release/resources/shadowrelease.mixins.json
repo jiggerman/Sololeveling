@@ -32,7 +32,8 @@
     "TrialSummonMixin",
     "CastleWavesMixin",
     "PenaltyWavesMixin",
-    "SoloTrainingMixin"
+    "SoloTrainingMixin",
+    "CourierReturnMixin"
   ],
   "injectors": {
     "defaultRequire": 1

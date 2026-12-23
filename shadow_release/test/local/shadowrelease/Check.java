@@ -18,6 +18,7 @@ public class Check {
     }
     public static void main(String[] args) throws Exception {
         SoloTrainingTest.run();
+        CourierReturnTest.run();
         DungeonWavesTest.run();
         EncounterTest.run();
         SystemUiCheck.run();
