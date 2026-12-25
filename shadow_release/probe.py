@@ -1,4 +1,4 @@
-from shadow_release.build_addon import base, build, compile_project, dependency, deps, fresh, jar, jbin, lib, make_jar, out, profile, proj, target, ver
+from shadow_release.build_addon import base, build, compile_project, cp, dependency, deps, fresh, jar, jbin, lib, make_jar, out, profile, proj, target, ver
 import json
 import os
 import shutil
@@ -13,7 +13,11 @@ for name in ['config', 'mods', 'natives']:
 client = '--client' in sys.argv
 system_ui = '--system-ui' in sys.argv
 language = 'en_us' if '--english' in sys.argv else 'ru_ru'
-fixture = '--fixture' in sys.argv or system_ui
+housing_restart = '--housing-restart' in sys.argv
+housing = '--housing' in sys.argv or '--housing-baseline' in sys.argv or housing_restart
+baseline = '--housing-baseline' in sys.argv
+butler = '--butler' in sys.argv
+fixture = '--fixture' in sys.argv or system_ui or housing or butler
 world = None
 if not client:
     compile_project(proj / 'probe-src', work / 'classes')
@@ -21,8 +25,10 @@ if not client:
 else:
     (work / 'shadow-test-profile').touch()
     if fixture:
-        compile_project(proj / 'fixture-src', work / 'classes')
+        compile_project(proj / 'fixture-src', work / 'classes', [out, *cp])
         make_jar(work / 'classes', proj / 'fixture-resources', work / 'mods/shadowfixture-1.0.jar')
+    if housing_restart and '--world-from' not in sys.argv:
+        raise RuntimeError('Housing restart requires a completed --housing probe profile')
     if '--world-from' in sys.argv:
         source = (build / sys.argv[sys.argv.index('--world-from') + 1]).resolve()
         if source.parent != build or not (source / 'shadow-test-profile').is_file():
@@ -32,7 +38,7 @@ else:
             raise RuntimeError('Expected one synthetic test world')
         world = worlds[0].name
         shutil.copytree(worlds[0], work / 'saves' / world, ignore=shutil.ignore_patterns('session.lock'))
-for source in [jar, out]:
+for source in ([jar] if baseline else [jar, out]):
     shutil.copyfile(source, work / 'mods' / source.name)
 
 natives = [dependency(item) for item in ver['libraries']
@@ -82,9 +88,17 @@ args = [jbin / 'java.exe', '-Xmx2400m', '-Dfile.encoding=UTF-8', *jargs, ver['ma
         '--fml.neoFormVersion', '20240808.144430', '--launchTarget', 'forgeclient']
 if client:
     args.extend(['--username', 'ShadowTest', '--uuid', 'df2a5a01-db59-4cfd-a746-49dce77b8835', '--accessToken', '0',
-                 '--width', '1024', '--height', '640'])
+                 '--width', '1280' if housing or butler else '1024', '--height', '720' if housing or butler else '640'])
     if fixture:
         args[1:1] = ['-Dshadowrelease.fixture=true']
+    if housing:
+        args[1:1] = ['-Dshadowrelease.fixture.housing=true']
+    if housing_restart:
+        args[1:1] = ['-Dshadowrelease.fixture.housing.restart=true']
+    if butler:
+        args[1:1] = ['-Dshadowrelease.fixture.butler=true']
+    if baseline:
+        args[1:1] = ['-Dshadowrelease.fixture.housing.baseline=true']
     if system_ui:
         args[1:1] = ['-Dshadowrelease.fixture.systemui=true']
     if world:

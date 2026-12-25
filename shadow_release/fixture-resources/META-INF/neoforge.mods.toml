@@ -7,6 +7,9 @@ modId="shadowfixture"
 version="1.0.0"
 displayName="Synthetic army fixture"
 
+[[mixins]]
+config="shadowfixture.mixins.json"
+
 [[dependencies.shadowfixture]]
 modId="monarchslegacy"
 type="required"

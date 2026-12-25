@@ -16,13 +16,20 @@ import java.util.UUID;
 public final class ShadowFixture {
     public ShadowFixture() {
         NeoForge.EVENT_BUS.addListener(this::seed);
+        if (Boolean.getBoolean("shadowrelease.fixture.butler")) {
+            NeoForge.EVENT_BUS.addListener(new ButlerFixture()::tick);
+        }
+        if (Boolean.getBoolean("shadowrelease.fixture.housing")) {
+            NeoForge.EVENT_BUS.addListener(new HousingFixture()::tick);
+        }
         if (Boolean.getBoolean("shadowrelease.fixture.systemui")) {
             NeoForge.EVENT_BUS.addListener(new SystemUiFixture()::tick);
         }
     }
 
     private void seed(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!Boolean.getBoolean("shadowrelease.fixture") || !(event.getEntity() instanceof ServerPlayer player) ||
+        if (Boolean.getBoolean("shadowrelease.fixture.butler")
+            || Boolean.getBoolean("shadowrelease.fixture.housing") || !Boolean.getBoolean("shadowrelease.fixture") || !(event.getEntity() instanceof ServerPlayer player) ||
             !player.server.isSingleplayerOwner(player.getGameProfile()) || !player.getGameProfile().getName().equals("ShadowTest")) return;
         var army = ShadowArmyService.army(player);
         if (!army.isEmpty()) return;

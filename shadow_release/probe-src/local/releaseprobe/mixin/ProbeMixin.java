@@ -58,6 +58,12 @@ public abstract class ProbeMixin {
         Class<?> arc = Class.forName("com.monarchslegacy.core.quest.arc.ArcProgress", false, loader);
         check(arc, "$raidRune");
         local.releaseprobe.RaidRuneCheck.run(arc);
+        check(Class.forName("com.monarchslegacy.core.housing.ResidenceButler", false, loader), "$open", "$tidy");
+        check(Class.forName("com.monarchslegacy.core.housing.ResidenceBuildings", false, loader), "$ownedTemplate", "$ownedPlacementFlags");
+        check(Class.forName("com.monarchslegacy.core.housing.ResidenceShowroom", false, loader), "$showroomTemplate", "$showroomPlacementFlags");
+        check(Class.forName("com.monarchslegacy.core.housing.HousingService", false, loader), "$preserveExisting", "$preserveEdits");
+        check(Class.forName("com.monarchslegacy.core.housing.ResidenceExtensions", false, loader), "$registeredState");
+        check(Class.forName("com.monarchslegacy.core.housing.ResidenceTemplates", false, loader), "$registeredState");
         System.out.println("SHADOWRELEASE_PROBE_PASS ArmyTab SGClient ShadowArmyService GateService");
     }
 
