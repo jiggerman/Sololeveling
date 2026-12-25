@@ -162,5 +162,8 @@
   "shadowrelease.butler.line_price": "%s за шт. · %s",
   "shadowrelease.butler.quantity": "Выбрано %s",
   "shadowrelease.butler.eligible_price": "%s · %s/шт.",
-  "shadowrelease.butler.sold_quantity": "Продано %s"
+  "shadowrelease.butler.sold_quantity": "Продано %s",
+  "shadowrelease.inventory.sort": "Сортировать",
+  "shadowrelease.inventory.sort.backpack": "Упорядочить стопки в рюкзаке, сохранив панель и экипировку.",
+  "shadowrelease.inventory.sort.system": "Упорядочить стопки на всех доступных страницах инвентаря Системы."
 }

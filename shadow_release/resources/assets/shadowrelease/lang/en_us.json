@@ -162,5 +162,8 @@
   "shadowrelease.butler.line_price": "%s each · %s",
   "shadowrelease.butler.quantity": "Selected %s",
   "shadowrelease.butler.eligible_price": "%s · %s each",
-  "shadowrelease.butler.sold_quantity": "Sold %s"
+  "shadowrelease.butler.sold_quantity": "Sold %s",
+  "shadowrelease.inventory.sort": "Sort",
+  "shadowrelease.inventory.sort.backpack": "Sort backpack stacks while keeping the hotbar and equipment in place.",
+  "shadowrelease.inventory.sort.system": "Sort stacks across all accessible System Inventory pages."
 }

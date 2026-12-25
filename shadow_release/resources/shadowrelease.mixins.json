@@ -10,7 +10,9 @@
     "ResidenceBuildingsMixin",
     "ResidenceShowroomMixin",
     "ResidencePreservationMixin",
-    "ResidenceLegacyStatesMixin"
+    "ResidenceLegacyStatesMixin",
+    "SystemInventoryMenuAccess",
+    "SystemInventoryPageAccess"
   ],
   "client": [
     "ArmyTabMixin",

@@ -17,7 +17,8 @@ housing_restart = '--housing-restart' in sys.argv
 housing = '--housing' in sys.argv or '--housing-baseline' in sys.argv or housing_restart
 baseline = '--housing-baseline' in sys.argv
 butler = '--butler' in sys.argv
-fixture = '--fixture' in sys.argv or system_ui or housing or butler
+inventory_sort = '--inventory-sort' in sys.argv
+fixture = '--fixture' in sys.argv or system_ui or housing or butler or inventory_sort
 world = None
 if not client:
     compile_project(proj / 'probe-src', work / 'classes')
@@ -88,13 +89,15 @@ args = [jbin / 'java.exe', '-Xmx2400m', '-Dfile.encoding=UTF-8', *jargs, ver['ma
         '--fml.neoFormVersion', '20240808.144430', '--launchTarget', 'forgeclient']
 if client:
     args.extend(['--username', 'ShadowTest', '--uuid', 'df2a5a01-db59-4cfd-a746-49dce77b8835', '--accessToken', '0',
-                 '--width', '1280' if housing or butler else '1024', '--height', '720' if housing or butler else '640'])
+                 '--width', '1280' if housing or butler or inventory_sort else '1024', '--height', '720' if housing or butler or inventory_sort else '640'])
     if fixture:
         args[1:1] = ['-Dshadowrelease.fixture=true']
     if housing:
         args[1:1] = ['-Dshadowrelease.fixture.housing=true']
     if housing_restart:
         args[1:1] = ['-Dshadowrelease.fixture.housing.restart=true']
+    if inventory_sort:
+        args[1:1] = ['-Dshadowrelease.fixture.inventorySort=true']
     if butler:
         args[1:1] = ['-Dshadowrelease.fixture.butler=true']
     if baseline:

@@ -64,6 +64,8 @@ public abstract class ProbeMixin {
         check(Class.forName("com.monarchslegacy.core.housing.HousingService", false, loader), "$preserveExisting", "$preserveEdits");
         check(Class.forName("com.monarchslegacy.core.housing.ResidenceExtensions", false, loader), "$registeredState");
         check(Class.forName("com.monarchslegacy.core.housing.ResidenceTemplates", false, loader), "$registeredState");
+        check(Class.forName("com.monarchslegacy.core.shop.SystemInventoryMenu", false, loader), "shadowrelease$page", "shadowrelease$data");
+        check(Class.forName("com.monarchslegacy.core.shop.SystemInventoryMenu$PageContainer", false, loader), "shadowrelease$storage");
         System.out.println("SHADOWRELEASE_PROBE_PASS ArmyTab SGClient ShadowArmyService GateService");
     }
 
