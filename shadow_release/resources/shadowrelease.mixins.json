@@ -4,6 +4,9 @@
   "package": "local.shadowrelease.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ResidenceButlerMixin",
+    "ResidenceButlerAccess",
+    "ButlerContainerAccess",
     "ResidenceBuildingsMixin",
     "ResidenceShowroomMixin",
     "ResidencePreservationMixin",
