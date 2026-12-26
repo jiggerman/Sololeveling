@@ -15,6 +15,10 @@ import java.util.UUID;
 @Mod("shadowfixture")
 public final class ShadowFixture {
     public ShadowFixture() {
+        if (Boolean.getBoolean("shadowrelease.fixture.cinemaEstates")) {
+            NeoForge.EVENT_BUS.addListener(new CinemaCatalogFixture()::tick);
+            return;
+        }
         NeoForge.EVENT_BUS.addListener(this::seed);
         if (Boolean.getBoolean("shadowrelease.fixture.inventorySort")) {
             NeoForge.EVENT_BUS.addListener(new InventorySortFixture()::tick);

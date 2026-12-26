@@ -4,6 +4,8 @@
   "package": "local.shadowrelease.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CinemaEstateServiceMixin",
+    "CinemaShowroomSizeMixin",
     "ResidenceButlerMixin",
     "ResidenceButlerAccess",
     "ButlerContainerAccess",
@@ -15,6 +17,7 @@
     "SystemInventoryPageAccess"
   ],
   "client": [
+    "CinemaEstateScreenMixin",
     "ArmyTabMixin",
     "ArmyStats",
     "ArmyKeyMixin",

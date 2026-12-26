@@ -165,5 +165,15 @@
   "shadowrelease.butler.sold_quantity": "Sold %s",
   "shadowrelease.inventory.sort": "Sort",
   "shadowrelease.inventory.sort.backpack": "Sort backpack stacks while keeping the hotbar and equipment in place.",
-  "shadowrelease.inventory.sort.system": "Sort stacks across all accessible System Inventory pages."
+  "shadowrelease.inventory.sort.system": "Sort stacks across all accessible System Inventory pages.",
+  "housing.shadowrelease.tier.hongdae": "Hongdae Townhouse",
+  "housing.shadowrelease.tier.seongsu": "Seongsu Residence",
+  "housing.shadowrelease.tier.yeouido": "Yeouido Officetel",
+  "housing.shadowrelease.tier.yeonnam": "Yeonnam Studio",
+  "housing.shadowrelease.tier.hangang": "Hangang Penthouse",
+  "housing.shadowrelease.tier.cinema_tower": "Cinema Tower",
+  "housing.shadowrelease.tier.bukchon": "Bukchon Estate",
+  "housing.shadowrelease.estate_key": "Key to %s",
+  "housing.shadowrelease.key_wrong_lot": "This key belongs to another property. Get the current key at the agency.",
+  "housing.shadowrelease.extension_wrong_lot": "This improvement is unavailable for your property."
 }

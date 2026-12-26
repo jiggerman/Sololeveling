@@ -165,5 +165,15 @@
   "shadowrelease.butler.sold_quantity": "Продано %s",
   "shadowrelease.inventory.sort": "Сортировать",
   "shadowrelease.inventory.sort.backpack": "Упорядочить стопки в рюкзаке, сохранив панель и экипировку.",
-  "shadowrelease.inventory.sort.system": "Упорядочить стопки на всех доступных страницах инвентаря Системы."
+  "shadowrelease.inventory.sort.system": "Упорядочить стопки на всех доступных страницах инвентаря Системы.",
+  "housing.shadowrelease.tier.hongdae": "Таунхаус Хондэ",
+  "housing.shadowrelease.tier.seongsu": "Резиденция Сонсу",
+  "housing.shadowrelease.tier.yeouido": "Офистель Ёыйдо",
+  "housing.shadowrelease.tier.yeonnam": "Студия Ённам",
+  "housing.shadowrelease.tier.hangang": "Пентхаус Ханган",
+  "housing.shadowrelease.tier.cinema_tower": "Башня Cinema",
+  "housing.shadowrelease.tier.bukchon": "Усадьба Букчон",
+  "housing.shadowrelease.estate_key": "Ключ от лота %s",
+  "housing.shadowrelease.key_wrong_lot": "Этот ключ привязан к другому лоту. Новый ключ можно получить в агентстве.",
+  "housing.shadowrelease.extension_wrong_lot": "Это улучшение недоступно для вашего лота."
 }
