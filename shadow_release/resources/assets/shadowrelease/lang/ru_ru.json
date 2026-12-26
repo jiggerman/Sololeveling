@@ -175,5 +175,7 @@
   "housing.shadowrelease.tier.bukchon": "Усадьба Букчон",
   "housing.shadowrelease.estate_key": "Ключ от лота %s",
   "housing.shadowrelease.key_wrong_lot": "Этот ключ привязан к другому лоту. Новый ключ можно получить в агентстве.",
-  "housing.shadowrelease.extension_wrong_lot": "Это улучшение недоступно для вашего лота."
+  "housing.shadowrelease.extension_wrong_lot": "Это улучшение недоступно для вашего лота.",
+  "housing.shadowrelease.water.own_bukchon": "Эта команда доступна на участке вашей усадьбы Букчон.",
+  "housing.shadowrelease.water.repaired": "Исправлены декоративные блоки с лишней водой в Букчоне: %s."
 }

@@ -34,7 +34,8 @@ public final class ResidenceBlueprints {
 
     public static Optional<StructureTemplate> forPlacement(ServerLevel level, ResourceLocation building, ResidenceTier tier) {
         ResidenceDetails details = ResidenceDetails.forBuilding(building);
-        if (details == null) return ResidenceBuildings.template(level, building);
+        if (details == null) return ResidenceBuildings.template(level, building)
+            .map(template -> CinemaWaterFix.template(building, template));
 
         ResourceLocation file = building.withPath(path -> "structure/" + path + ".nbt");
         var resource = level.getServer().getResourceManager().getResource(file);
