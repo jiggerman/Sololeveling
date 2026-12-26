@@ -23,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -40,6 +41,7 @@ final class CinemaCatalogFixture {
     private int phase;
     private boolean done;
     private int previousX=Integer.MIN_VALUE;
+    private ItemStack previousKey=ItemStack.EMPTY;
 
     void tick(ClientTickEvent.Post event) {
         if (!Files.isRegularFile(Path.of("shadow-test-profile"))) return;
@@ -112,9 +114,11 @@ final class CinemaCatalogFixture {
                 ResidenceShowroom.end(player);
                 WonService.account(player).set(2000000000L);
                 purchase(player,0,id);
-                var home=HousingService.home(player).orElseThrow();
+                var home=HousingService.home(player).orElseThrow(()->new IllegalStateException("purchase did not grant "+id));
                 require(home.tier().equals(id),"purchase "+id);
                 require(!CinemaEstates.wrongLot(player,HousingService.key(player)),"owner's issued lot key");
+                if (!previousKey.isEmpty()) require(CinemaEstates.wrongLot(player,previousKey),"foreign lot key refused "+id);
+                previousKey=HousingService.key(player);
                 require(HousingService.enter(player),"first entry "+id);
             }
             case 2 -> {
@@ -135,6 +139,11 @@ final class CinemaCatalogFixture {
                 int max=upgrades.get("radius").levels().getLast().value();
                 require(2*max<1024 && upgrades.get("radius").levels().getFirst().value()>plot.radius(),"space for growth");
                 require(HousingService.leave(player),"leave "+id);
+                if (index==0) {
+                    purchase(player,2,ResourceLocation.parse("monarchslegacy:radius"));
+                    var expanded=HousingService.plot(access,HousingService.home(player).orElseThrow()).orElseThrow();
+                    require(expanded.radius()==plot.radius()+16,"paid radius upgrade expands the lot");
+                }
                 purchase(player,3,ResourceLocation.parse("monarchslegacy:forge"));
                 require(!HousingService.home(player).orElseThrow().hasExtension(ResourceLocation.parse("monarchslegacy:forge")),
                     "cross-lot extension refused "+id);
@@ -155,7 +164,10 @@ final class CinemaCatalogFixture {
                         HousingService.home(player).orElseThrow());
                     var state=data.state();
                     data.restore(new ResidenceData.State(Map.copyOf(retained),state.next(),Map.of()));
-                    player.getInventory().clearContent();
+                    var inventory=player.getInventory();
+                    for (int i=0;i<inventory.getContainerSize();i++)
+                        if (inventory.getItem(i).has(com.monarchslegacy.item.SGDataComponents.RESIDENCE_KEY.get()))
+                            inventory.setItem(i,ItemStack.EMPTY);
                 }
             }
             default->throw new IllegalArgumentException();
