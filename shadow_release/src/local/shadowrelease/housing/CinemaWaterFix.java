@@ -92,7 +92,7 @@ public final class CinemaWaterFix {
         var plot = HousingService.plot(owner.registryAccess(), home).orElse(null);
         if (plot == null || !HousingRules.inPlot(home.slot(), plot, owner.blockPosition())) return -1;
         var installed = home.placed().orElse(null);
-        if (installed == null || !BUKCHON.equals(installed.building())) return -1;
+        if (installed == null || !BUKCHON.equals(CinemaFronts.source(installed.building()))) return -1;
         var source = level.getServer().getStructureManager().get(BUKCHON).orElse(null);
         if (source == null) return -1;
 

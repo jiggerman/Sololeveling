@@ -1,19 +1,31 @@
 package local.shadowfixture;
 
+import com.monarchslegacy.client.screen.HousingScreen;
 import com.monarchslegacy.core.economy.WonService;
 import com.monarchslegacy.core.housing.HousingRules;
 import com.monarchslegacy.core.housing.HousingService;
+import com.monarchslegacy.core.housing.ResidenceBuildings;
 import com.monarchslegacy.core.housing.ResidenceData;
+import com.monarchslegacy.core.housing.ResidenceExtension;
+import com.monarchslegacy.core.housing.ResidenceGrowth;
+import com.monarchslegacy.core.housing.ResidenceLayout;
 import com.monarchslegacy.core.housing.ResidenceShowroom;
+import com.monarchslegacy.core.housing.ResidenceTier;
+import com.monarchslegacy.core.housing.ResidenceWorks;
 import com.monarchslegacy.entity.HunterEntity;
 import com.monarchslegacy.entity.SGEntities;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import local.shadowrelease.housing.CinemaAnnexes;
 import local.shadowrelease.housing.CinemaEstates;
+import local.shadowrelease.housing.CinemaFronts;
 import local.shadowrelease.housing.CinemaWaterFix;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -22,6 +34,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameRules;
@@ -31,6 +44,8 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.material.Fluids;
@@ -38,6 +53,16 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 final class CinemaCatalogFixture {
     private static final BlockPos GARDEN_PICKLE = new BlockPos(23, 6, 7);
+    private static final ResourceLocation RADIUS = ResourceLocation.parse("monarchslegacy:radius");
+    private static final Map<String, BlockPos> MAIN_ENTRANCES = Map.of(
+        "hongdae", new BlockPos(11, 1, 21),
+        "seongsu", new BlockPos(16, 3, 12),
+        "yeouido", new BlockPos(15, 1, 19),
+        "yeonnam", new BlockPos(18, 1, 23),
+        "hangang", new BlockPos(16, 2, 18),
+        "cinema_tower", new BlockPos(19, 1, 23),
+        "bukchon", new BlockPos(37, 4, 54)
+    );
     private final Minecraft client=Minecraft.getInstance();
     private final Map<UUID,ResidenceData.Home> retained=new HashMap<>();
     private final StringBuilder route=new StringBuilder();
@@ -46,6 +71,8 @@ final class CinemaCatalogFixture {
     private int age;
     private BlockPos waterSource;
     private BlockPos waterSpill;
+    private ResourceLocation expectedAnnex;
+    private ResidenceData.Site expectedSite;
     private int lot;
     private int phase;
     private boolean done;
@@ -64,7 +91,7 @@ final class CinemaCatalogFixture {
                 registry->registry.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(ResourceKey.create(
                     Registries.WORLD_PRESET,ResourceLocation.parse("monarchslegacy:seoul"))).createWorldDimensions(),title);
         }
-        if (done || client.player==null || client.getSingleplayerServer()==null) return;
+        if (client.player==null || client.getSingleplayerServer()==null) return;
         if (pending!=null) {
             if (!pending.isDone()) return;
             try { pending.join(); }
@@ -74,16 +101,30 @@ final class CinemaCatalogFixture {
                 done=true;
                 return;
             }
+            pending=null;
         }
+        if (done) return;
         boolean bukchon = lot == CinemaEstates.ORDER.size() - 1;
         int wait = bukchon && phase == 6 ? 100 : 16;
         if (++age < wait) return;
         age=0;
+        if (phase == 3 && !checkAnnexScreen(client.screen)) {
+            done = true;
+            return;
+        }
         var server=client.getSingleplayerServer();
         var uuid=client.player.getUUID();
         if (lot==CinemaEstates.ORDER.size()) {
             done=true;
             pending=server.submit(()-> {
+                var player = server.getPlayerList().getPlayer(uuid);
+                verifyExistingPlotUpgrade(player);
+                require(HousingService.enter(player), "open completed tour at Bukchon");
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+                var home = HousingService.home(player).orElseThrow();
+                final BlockPos arrival = HousingService.arrival(home);
+                player.teleportTo(player.serverLevel(), arrival.getX() + 0.5, arrival.getY() + 48, arrival.getZ() + 12, 180, 50);
                 server.saveEverything(false,true,true);
                 try {
                     Files.writeString(Path.of("cinema-addresses.tsv"),route);
@@ -122,7 +163,9 @@ final class CinemaCatalogFixture {
                 var arrival=ResidenceShowroom.arrival(player).orElseThrow();
                 require(player.serverLevel().getBlockState(arrival).getCollisionShape(player.serverLevel(),arrival).isEmpty(),
                     "showroom path "+id+" "+arrival);
-                if (bukchon) verifyBukchonWater(player, arrival.south(3).subtract(tier.door().orElseThrow()));
+                var base = arrival.south(3).subtract(tier.door().orElseThrow());
+                verifyFront(player.serverLevel(), id, tier, base, arrival);
+                if (bukchon) verifyBukchonWater(player, base);
                 ResidenceShowroom.end(player);
                 WonService.account(player).set(2000000000L);
                 purchase(player,0,id);
@@ -136,15 +179,23 @@ final class CinemaCatalogFixture {
             case 2 -> {
                 var home=HousingService.home(player).orElseThrow();
                 var plot=HousingService.plot(access,home).orElseThrow();
-                var ext=HousingService.extension(access,allowed).orElseThrow();
-                var fit=HousingRules.fitted(java.util.Optional.of(tier),ext).orElseThrow();
-                require(HousingRules.fits(plot,fit),"space for "+id+" / "+allowed+" radius="+plot.radius()+" needed="+fit.requiredRadius());
-                var foot=tier.footprint().orElseThrow();
-                for (int x=foot[0];x<=foot[2];x++) for(int z=foot[1];z<=foot[3];z++)
-                    require(!fit.covers(x,z),"extension overlaps "+id);
+                var annexes = offers(player, home, tier);
+                require(annexes.keySet().equals(java.util.Set.of(allowed)), "only the assigned extension is offered for " + id);
+                var fit = annexes.get(allowed);
+                var foot = CinemaAnnexes.installed(access, home).orElseThrow();
+                for (int x = foot.minX(); x <= foot.maxX(); x++) for (int z = foot.minZ(); z <= foot.maxZ(); z++)
+                    require(!fit.covers(x, z), "extension overlaps " + id);
                 BlockPos centre=HousingRules.centre(home.slot());
+                var base = centre.offset(home.placed().orElseThrow().origin());
+                var raw = CinemaFronts.originalTier(access, id).orElseThrow();
+                require(plot.radius() == tier.radius() && plot.radius() < raw.radius(), "compact initial plot for " + id);
+                verifyFront(player.serverLevel(), id, tier, base, HousingService.arrival(home));
+                verifySoil(player.serverLevel(), centre.offset(tier.radius() - 3, 0, tier.radius() - 4));
+                boolean needsRoom = !HousingRules.fits(plot, fit);
+                System.out.println("CINEMA_LOT_LAYOUT " + id + " radius=" + plot.radius()
+                    + " annex=" + allowed + " needsRadius=" + fit.requiredRadius());
                 if (bukchon) {
-                    verifyBukchonWater(player, centre.offset(home.placed().orElseThrow().origin()));
+                    verifyBukchonWater(player, base);
                     require(CinemaWaterFix.repairOwnedBukchon(player) == 0, "new Bukchon needs no water repair");
                 }
                 if(previousX!=Integer.MIN_VALUE) require(centre.getX()-previousX>=1024,"lot spacing");
@@ -155,19 +206,34 @@ final class CinemaCatalogFixture {
                 int max=upgrades.get("radius").levels().getLast().value();
                 require(2*max<1024 && upgrades.get("radius").levels().getFirst().value()>plot.radius(),"space for growth");
                 require(HousingService.leave(player),"leave "+id);
-                if (index==0) {
-                    purchase(player,2,ResourceLocation.parse("monarchslegacy:radius"));
-                    var expanded=HousingService.plot(access,HousingService.home(player).orElseThrow()).orElseThrow();
-                    require(expanded.radius()==plot.radius()+16,"paid radius upgrade expands the lot");
+                long balance = WonService.account(player).balance();
+                if (needsRoom) {
+                    purchase(player, 3, allowed);
+                    require(WonService.account(player).balance() == balance
+                        && !HousingService.home(player).orElseThrow().hasExtension(allowed), "locked annex charges nothing");
                 }
+                if (index==0 || needsRoom) {
+                    purchase(player, 2, RADIUS);
+                    var expanded=HousingService.plot(access,HousingService.home(player).orElseThrow()).orElseThrow();
+                    require(expanded.radius()==plot.radius()+16 && HousingRules.fits(expanded, fit),
+                        "first expansion provides space for " + id + " / " + allowed + " needs " + fit.requiredRadius());
+                }
+                balance = WonService.account(player).balance();
                 purchase(player,3,ResourceLocation.parse("monarchslegacy:forge"));
                 require(!HousingService.home(player).orElseThrow().hasExtension(ResourceLocation.parse("monarchslegacy:forge")),
                     "cross-lot extension refused "+id);
+                require(WonService.account(player).balance() == balance, "wrong-lot extension charges nothing");
                 purchase(player,3,allowed);
-                require(HousingService.home(player).orElseThrow().hasExtension(allowed),"qualified extension "+id+"/"+allowed);
+                var extended = HousingService.home(player).orElseThrow();
+                require(extended.hasExtension(allowed), "qualified extension "+id+"/"+allowed);
+                var site = extended.site(allowed).orElseThrow();
+                require(site.x() == fit.anchorX() && site.z() == fit.anchorZ(), "advertised annex coordinates " + id);
+                expectedAnnex = allowed;
+                expectedSite = site;
             }
             case 3 -> require(HousingService.enter(player),"re-entry "+id);
             case 4 -> {
+                verifyAnnexApproach(player, allowed, tier);
                 if (bukchon) {
                     simulateOldBukchon(player);
                     return;
@@ -197,6 +263,139 @@ final class CinemaCatalogFixture {
             }
             default->throw new IllegalArgumentException();
         }
+    }
+
+    private boolean checkAnnexScreen(net.minecraft.client.gui.screens.Screen screen) {
+        try {
+            require(screen instanceof HousingScreen, "agency screen received the purchase update");
+            var method = HousingScreen.class.getDeclaredMethod("extensions");
+            method.setAccessible(true);
+            var offered = (Map<?, ?>)method.invoke(screen);
+            require(offered.keySet().equals(java.util.Set.of(expectedAnnex)), "assigned annex is the only agency listing");
+            var shown = (ResidenceExtension)offered.get(expectedAnnex);
+            require(shown.anchorX() == expectedSite.x() && shown.anchorZ() == expectedSite.z(),
+                "agency plan agrees with the server for " + expectedAnnex);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            error.printStackTrace();
+            System.out.println("CINEMA_ESTATE_FAIL " + error);
+            return false;
+        }
+    }
+
+    private static Map<ResourceLocation, ResidenceExtension> offers(ServerPlayer player, ResidenceData.Home home, ResidenceTier tier) {
+        var access = player.registryAccess();
+        var catalogue = HousingService.extensions(access);
+        return CinemaAnnexes.offers(home.tier(), tier, CinemaAnnexes.installed(access, home), catalogue,
+            CinemaAnnexes.sites(home, CinemaEstates.plotTier(access, home.tier(), CinemaEstates.legacyPlot(home)), catalogue),
+            home::hasExtension);
+    }
+
+    private static void verifySoil(ServerLevel level, BlockPos feet) {
+        require(level.getBlockState(feet.below()).is(Blocks.GRASS_BLOCK)
+            && level.getBlockState(feet.below(2)).is(Blocks.DIRT)
+            && level.getBlockState(feet.below(3)).isAir(), "one layer of soil under the lawn at " + feet);
+    }
+
+    private static void verifyFront(ServerLevel level, ResourceLocation id, ResidenceTier tier, BlockPos origin, BlockPos arrival) {
+        var goal = origin.offset(MAIN_ENTRANCES.get(id.getPath()));
+        require(arrival.getZ() > goal.getZ(), "approach faces the entrance from the south for " + id);
+        require(level.getBlockState(arrival.below()).is(Blocks.POLISHED_ANDESITE)
+            && level.getBlockState(arrival.below(2)).is(Blocks.DIRT), "supported porch in " + id);
+        require(walkTo(level, arrival, goal, tier.radius() + 4), "walk from the exit apron to the front of " + id
+            + " at " + goal.toShortString());
+        if (id.getPath().equals("yeouido") || id.getPath().equals("yeonnam")) {
+            var door = CinemaFronts.originalTier(level.registryAccess(), id).orElseThrow().door().orElseThrow();
+            require(ResidenceWorks.leaves(level.getBlockState(origin.offset(door)))
+                && level.getBlockState(origin.offset(door.above())).getBlock() == level.getBlockState(origin.offset(door)).getBlock(),
+                "both halves of the existing facade exit survive for " + id);
+        }
+    }
+
+    private static void verifyAnnexApproach(ServerPlayer player, ResourceLocation id, ResidenceTier tier) {
+        var home = HousingService.home(player).orElseThrow();
+        var level = player.serverLevel();
+        var access = player.registryAccess();
+        var plot = HousingService.plot(access, home).orElseThrow();
+        var site = offers(player, home, tier).get(id);
+        var centre = HousingRules.centre(home.slot());
+        var path = HousingService.arrival(home);
+        require(!ResidenceGrowth.growing(player.getUUID()) && home.built() >= plot.radius(), "annex terrain is built");
+        require(HousingRules.fits(plot, site), "annex lies within the purchased area");
+        int x = site.anchorX(), z = site.anchorZ(), w = site.width(), d = site.depth();
+        var around = new BlockPos[]{
+            centre.offset(x - 1, 0, z + d / 2), centre.offset(x + w, 0, z + d / 2),
+            centre.offset(x + w / 2, 0, z - 1), centre.offset(x + w / 2, 0, z + d)
+        };
+        require(java.util.Arrays.stream(around).anyMatch(point -> HousingRules.inPlot(home.slot(), plot, point)
+            && walkTo(level, path, point, plot.radius() * 2)), "reachable annex lawn for " + id);
+    }
+
+    private static boolean walkTo(ServerLevel level, BlockPos start, BlockPos goal, int range) {
+        var open = new ArrayDeque<BlockPos>();
+        var seen = new HashSet<BlockPos>();
+        if (!walkable(level, start) || !walkable(level, goal)) return false;
+        open.add(start);
+        seen.add(start);
+        while (!open.isEmpty()) {
+            var here = open.remove();
+            if (here.equals(goal)) return true;
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    var next = here.relative(direction).offset(0, dy, 0);
+                    if (Math.abs(start.getX() - next.getX()) <= range && Math.abs(start.getZ() - next.getZ()) <= range
+                        && Math.abs(start.getY() - next.getY()) <= 8 && seen.add(next) && walkable(level, next)) open.add(next);
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean walkable(ServerLevel level, BlockPos feet) {
+        return level.hasChunkAt(feet) && clear(level, feet) && clear(level, feet.above())
+            && !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()
+            && level.getFluidState(feet).isEmpty();
+    }
+
+    private static boolean clear(ServerLevel level, BlockPos point) {
+        var state = level.getBlockState(point);
+        return state.getBlock() instanceof DoorBlock || state.getBlock() instanceof FenceGateBlock
+            || state.getCollisionShape(level, point).isEmpty();
+    }
+
+    private static void verifyExistingPlotUpgrade(ServerPlayer player) {
+        var server = player.getServer();
+        var access = player.registryAccess();
+        var data = ResidenceData.get(server);
+        var saved = data.state();
+        var level = server.getLevel(com.monarchslegacy.core.gate.SGDimensions.RESIDENCE);
+        var oldId = CinemaEstates.id("hongdae");
+        var oldTier = CinemaFronts.originalTier(access, oldId).orElseThrow();
+        int regressionSlot = 512;
+        require(data.homeAt(regressionSlot).isEmpty(), "isolated legacy regression lot");
+        var oldHome = new ResidenceData.Home(regressionSlot, oldId, Optional.empty(), 0, Optional.empty(), 0).withPlan(1);
+        var centre = HousingRules.centre(oldHome.slot());
+        ResidenceLayout.plot((x, y, z, state) -> level.setBlock(centre.offset(x, y, z), state, Block.UPDATE_CLIENTS),
+            (x, y, z) -> level.getBlockState(centre.offset(x, y, z)), 0, oldTier.radius());
+        var placed = ResidenceBuildings.place(level, oldHome, oldTier).orElseThrow();
+        var old = oldHome.withPlaced(Optional.of(placed)).withBuilt(oldTier.radius()).withLayout(8);
+        data.put(player.getUUID(), old);
+
+        require(HousingService.enter(player), "installed legacy residence still opens");
+        var current = HousingService.home(player).orElseThrow();
+        require(current.placed().orElseThrow().equals(placed) && HousingService.plot(access, current).orElseThrow().radius() == oldTier.radius(),
+            "legacy geometry and existing land are preserved");
+        require(HousingService.leave(player), "return to agency for real upgrade");
+        var newer = CinemaEstates.id("seongsu");
+        purchase(player, 0, newer);
+        require(HousingService.enter(player), "new tier after upgrading an existing plot");
+        var upgraded = HousingService.home(player).orElseThrow();
+        require(upgraded.tier().equals(newer) && CinemaFronts.oriented(upgraded.placed().orElseThrow().building()), "upgrade installs oriented structure");
+        require(upgraded.placed().orElseThrow().exit().equals(placed.exit()), "untouched home upgrades in place");
+        verifySoil(level, centre.offset(12, 0, -12));
+        require(HousingService.leave(player), "return after the upgrade");
+        data.restore(saved);
+        System.out.println("CINEMA_LEGACY_UPGRADE_PASS");
     }
 
     private void finishVisit(ServerPlayer player, int index, ResourceLocation allowed) {

@@ -123,6 +123,7 @@ public final class ResidenceBlueprints {
     /** Compare logical building names across stock template revisions without authorizing a migration. */
     public static boolean sameBuilding(ResourceLocation installed, ResourceLocation requested) {
         if (installed.equals(requested)) return true;
+        if (CinemaFronts.oriented(requested) && CinemaFronts.source(requested).equals(installed)) return true;
         if (!installed.getNamespace().equals("monarchslegacy") && !installed.getNamespace().equals("shadowguild")) return false;
         return ResidenceDetails.forBuilding(requested) != null
             && installed.getPath().replaceFirst("^residence/v[0-9]+/", "residence/").equals(requested.getPath());
