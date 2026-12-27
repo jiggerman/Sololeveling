@@ -177,6 +177,8 @@
   "housing.shadowrelease.key_wrong_lot": "This key belongs to another property. Get the current key at the agency.",
   "housing.shadowrelease.extension_wrong_lot": "This improvement is unavailable for your property.",
   "housing.shadowrelease.extension_site": "Marked on your plot plan",
+  "screen.shadowrelease.housing.annex_locked": "Unavailable",
+  "screen.shadowrelease.housing.annex_no_site": "There is no free space for this improvement on your plot.",
   "housing.shadowrelease.water.own_bukchon": "You can run this command on your own Bukchon Estate.",
   "housing.shadowrelease.water.repaired": "Removed stray water from %s Bukchon decorations."
 }

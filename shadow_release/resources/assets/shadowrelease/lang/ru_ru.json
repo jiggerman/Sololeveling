@@ -177,6 +177,8 @@
   "housing.shadowrelease.key_wrong_lot": "Этот ключ привязан к другому лоту. Новый ключ можно получить в агентстве.",
   "housing.shadowrelease.extension_wrong_lot": "Это улучшение недоступно для вашего лота.",
   "housing.shadowrelease.extension_site": "Место отмечено на схеме участка",
+  "screen.shadowrelease.housing.annex_locked": "Недоступно",
+  "screen.shadowrelease.housing.annex_no_site": "Для этой пристройки не нашлось свободного места на участке.",
   "housing.shadowrelease.water.own_bukchon": "Эта команда доступна на участке вашей усадьбы Букчон.",
   "housing.shadowrelease.water.repaired": "Исправлены декоративные блоки с лишней водой в Букчоне: %s."
 }

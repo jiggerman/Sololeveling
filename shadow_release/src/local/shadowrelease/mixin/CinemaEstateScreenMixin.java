@@ -3,6 +3,7 @@ package local.shadowrelease.mixin;
 import com.monarchslegacy.client.screen.HousingScreen;
 import com.monarchslegacy.core.housing.HousingRules;
 import com.monarchslegacy.core.housing.HousingService;
+import com.monarchslegacy.core.housing.ResidenceButler;
 import com.monarchslegacy.core.housing.ResidenceExtension;
 import com.monarchslegacy.core.housing.ResidenceTier;
 import com.monarchslegacy.core.housing.ResidenceUpgrade;
@@ -10,22 +11,33 @@ import com.monarchslegacy.network.payload.HousingOpenPayload;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import local.shadowrelease.housing.CinemaAnnexes;
 import local.shadowrelease.housing.CinemaEstates;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(value=HousingScreen.class,remap=false)
 abstract class CinemaEstateScreenMixin {
     @Shadow @Final private String owned;
     @Shadow @Final private HousingOpenPayload payload;
+    @Shadow private ResourceLocation chosenExtension;
+    @Shadow private void renderVisual(GuiGraphics graphics, String kind, ResourceLocation id) { throw new AssertionError(); }
+    @Shadow private void renderDescription(GuiGraphics graphics, Component description) { throw new AssertionError(); }
+    @Unique private Set<ResourceLocation> shadowrelease$annexSites = Set.of();
 
     @Inject(method="ownedTier",at=@At("RETURN"),cancellable=true)
     private void shadow$existingTier(CallbackInfoReturnable<Optional<ResidenceTier>> callback) {
@@ -69,8 +81,45 @@ abstract class CinemaEstateScreenMixin {
             sites.put(id, CinemaAnnexes.anchor(extension, site[0], site[1]))));
         Optional<CinemaAnnexes.Bounds> installed = payload.site(CinemaEstates.HOUSE_MIN).flatMap(min ->
             payload.site(CinemaEstates.HOUSE_MAX).map(max -> new CinemaAnnexes.Bounds(min[0], min[1], max[0], max[1])));
-        HousingService.tier(level.registryAccess(), lot).ifPresent(tier ->
-            callback.setReturnValue(CinemaAnnexes.offers(lot, tier, installed, catalogue, sites, id -> payload.has(id.toString()))));
+        var offers = HousingService.tier(level.registryAccess(), lot)
+            .map(tier -> CinemaAnnexes.offers(lot, tier, installed, catalogue, sites, id -> payload.has(id.toString())))
+            .orElseGet(Map::of);
+        shadowrelease$annexSites = offers.keySet();
+        var visible = new LinkedHashMap<>(catalogue);
+        visible.putAll(offers);
+        callback.setReturnValue(visible);
+    }
+
+    @Unique
+    private boolean shadow$lockedAnnex(ResourceLocation id) {
+        return id != null && CinemaEstates.lot(ResourceLocation.tryParse(owned))
+            && !payload.has(id.toString()) && !shadowrelease$annexSites.contains(id);
+    }
+
+    @Inject(method="extensionRefusal",at=@At("HEAD"),cancellable=true)
+    private void shadow$refuseLockedAnnex(ResidenceExtension extension,
+            CallbackInfoReturnable<Optional<HousingRules.ExtensionRefusal>> callback) {
+        if (shadow$lockedAnnex(chosenExtension)) callback.setReturnValue(Optional.of(HousingRules.ExtensionRefusal.BLOCKED));
+    }
+
+    @ModifyArgs(method="entries",at=@At(value="INVOKE",ordinal=2,
+        target="Lcom/monarchslegacy/client/screen/HousingScreen$Entry;<init>(Ljava/lang/String;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;IZ)V"))
+    private void shadow$labelLockedAnnex(Args args) {
+        String id = args.get(0);
+        if (!shadow$lockedAnnex(ResourceLocation.tryParse(id))) return;
+        args.set(2, Component.translatable("screen.shadowrelease.housing.annex_locked"));
+        args.set(3, -11905950);
+    }
+
+    @Inject(method="renderExtension",at=@At("HEAD"),cancellable=true)
+    private void shadow$explainLockedAnnex(GuiGraphics graphics, Optional<ResidenceTier> tier, Optional<HousingRules.Plot> plot,
+            CallbackInfo callback) {
+        if (!shadow$lockedAnnex(chosenExtension) || chosenExtension.equals(ResidenceButler.SERVICE)) return;
+        boolean assigned = CinemaEstates.extension(ResourceLocation.tryParse(owned), chosenExtension);
+        renderVisual(graphics, "extension", chosenExtension);
+        renderDescription(graphics, Component.translatable(assigned
+            ? "screen.shadowrelease.housing.annex_no_site" : "housing.shadowrelease.extension_wrong_lot"));
+        callback.cancel();
     }
 
     @ModifyArg(method="renderExtension",at=@At(value="INVOKE",

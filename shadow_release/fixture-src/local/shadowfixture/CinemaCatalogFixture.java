@@ -32,6 +32,8 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -270,11 +272,39 @@ final class CinemaCatalogFixture {
             require(screen instanceof HousingScreen, "agency screen received the purchase update");
             var method = HousingScreen.class.getDeclaredMethod("extensions");
             method.setAccessible(true);
-            var offered = (Map<?, ?>)method.invoke(screen);
-            require(offered.keySet().equals(java.util.Set.of(expectedAnnex)), "assigned annex is the only agency listing");
-            var shown = (ResidenceExtension)offered.get(expectedAnnex);
+            var listed = (Map<?, ?>)method.invoke(screen);
+            var catalogue = HousingService.extensions(client.level.registryAccess());
+            require(java.util.List.copyOf(listed.keySet()).equals(java.util.List.copyOf(catalogue.keySet())),
+                "full extension catalogue is visible in the original order");
+            var shown = (ResidenceExtension)listed.get(expectedAnnex);
             require(shown.anchorX() == expectedSite.x() && shown.anchorZ() == expectedSite.z(),
                 "agency plan agrees with the server for " + expectedAnnex);
+
+            int left = (screen.width - 360) / 2;
+            int top = (screen.height - 236) / 2;
+            screen.mouseClicked(left + 164, top + 39, 0);
+            var rowsMethod = HousingScreen.class.getDeclaredMethod("entries");
+            rowsMethod.setAccessible(true);
+            var rows = (java.util.List<?>)rowsMethod.invoke(screen);
+            require(rows.size() == catalogue.size() + 1, "all extensions and the butler are listed");
+            int forgeIndex = java.util.List.copyOf(listed.keySet()).indexOf(ResourceLocation.parse("monarchslegacy:forge"));
+            require(forgeIndex >= 0 && forgeIndex < 6, "a wrong-lot extension is visible on the first page");
+            var forge = rows.get(forgeIndex);
+            var status = forge.getClass().getDeclaredMethod("status");
+            status.setAccessible(true);
+            var label = (Component)status.invoke(forge);
+            require(label.getContents() instanceof TranslatableContents contents
+                && contents.getKey().equals("screen.shadowrelease.housing.annex_locked"), "wrong-lot listing is marked unavailable");
+            screen.mouseClicked(left + 16, top + 60 + forgeIndex * 22, 0);
+            require(screen.children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+                .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).noneMatch(widget ->
+                    widget.getMessage().getContents() instanceof TranslatableContents title
+                    && title.getKey().startsWith("screen.monarchslegacy.housing.pay_")), "wrong-lot extension exposes no purchase buttons");
+            var scrollField = HousingScreen.class.getDeclaredField("scroll");
+            scrollField.setAccessible(true);
+            for (int i = 0; i < rows.size(); i++) screen.mouseScrolled(left + 16, top + 61, 0, -1);
+            require(scrollField.getInt(screen) == rows.size() - 6, "the list scrolls to its last row");
+            for (int i = 0; i < rows.size(); i++) screen.mouseScrolled(left + 16, top + 61, 0, 1);
             return true;
         } catch (ReflectiveOperationException | RuntimeException error) {
             error.printStackTrace();

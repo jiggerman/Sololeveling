@@ -59,6 +59,7 @@ public abstract class ProbeMixin {
         check(arc, "$raidRune");
         local.releaseprobe.RaidRuneCheck.run(arc);
         check(Class.forName("com.monarchslegacy.core.housing.ResidenceButler", false, loader), "$open", "$tidy");
+        check(Class.forName("com.monarchslegacy.client.screen.HousingScreen", false, loader), "$labelLockedAnnex", "$explainLockedAnnex");
         check(Class.forName("com.monarchslegacy.core.housing.ResidenceBuildings", false, loader), "$ownedTemplate", "$ownedPlacementFlags");
         check(Class.forName("com.monarchslegacy.core.housing.ResidenceShowroom", false, loader), "$showroomTemplate", "$showroomPlacementFlags");
         check(Class.forName("com.monarchslegacy.core.housing.HousingService", false, loader), "$preserveExisting", "$preserveEdits");
