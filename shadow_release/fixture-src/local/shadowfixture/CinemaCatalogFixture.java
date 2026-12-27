@@ -19,8 +19,10 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import local.shadowrelease.housing.CinemaAnnexes;
@@ -56,6 +58,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 final class CinemaCatalogFixture {
     private static final BlockPos GARDEN_PICKLE = new BlockPos(23, 6, 7);
     private static final ResourceLocation RADIUS = ResourceLocation.parse("monarchslegacy:radius");
+    private static final List<ResourceLocation> ANNEX_PROGRESSION =
+        List.of("vegetable", "library", "garage", "garden", "pool", "dojo", "koi_pond").stream()
+            .map(key -> ResourceLocation.fromNamespaceAndPath("monarchslegacy", key)).toList();
     private static final Map<String, BlockPos> MAIN_ENTRANCES = Map.of(
         "hongdae", new BlockPos(11, 1, 21),
         "seongsu", new BlockPos(16, 3, 12),
@@ -76,7 +81,8 @@ final class CinemaCatalogFixture {
     private ResourceLocation expectedAnnex;
     private ResidenceData.Site expectedSite;
     private int lot;
-    private int phase;
+    private int phase = -1;
+    private int previewIndex;
     private boolean done;
     private int previousX=Integer.MIN_VALUE;
     private ItemStack previousKey=ItemStack.EMPTY;
@@ -110,12 +116,24 @@ final class CinemaCatalogFixture {
         int wait = bukchon && phase == 6 ? 100 : 16;
         if (++age < wait) return;
         age=0;
+        var server=client.getSingleplayerServer();
+        var uuid=client.player.getUUID();
+        if (phase == -1) {
+            phase = 0;
+            pending = server.submit(() -> {
+                var player = server.getPlayerList().getPlayer(uuid);
+                withAgent(player, agent -> HousingService.open(player, agent));
+            });
+            return;
+        }
+        if (lot == 0 && phase == 0 && previewIndex < CinemaEstates.ORDER.size()) {
+            if (!checkCataloguePreview(client.screen, previewIndex++)) done = true;
+            return;
+        }
         if (phase == 3 && !checkAnnexScreen(client.screen)) {
             done = true;
             return;
         }
-        var server=client.getSingleplayerServer();
-        var uuid=client.player.getUUID();
         if (lot==CinemaEstates.ORDER.size()) {
             done=true;
             pending=server.submit(()-> {
@@ -142,13 +160,37 @@ final class CinemaCatalogFixture {
         pending=server.submit(()->visit(server.getPlayerList().getPlayer(uuid),current,step));
     }
 
+    private static boolean checkCataloguePreview(net.minecraft.client.gui.screens.Screen screen, int index) {
+        try {
+            require(screen instanceof HousingScreen, "agency catalogue is open before purchase");
+            int left = (screen.width - 360) / 2;
+            int top = (screen.height - 236) / 2;
+            if (index >= 6) screen.mouseScrolled(left + 16, top + 60, 0, -1);
+            screen.mouseClicked(left + 16, top + 60 + Math.min(5, index) * 22, 0);
+            var selected = HousingScreen.class.getDeclaredField("selected");
+            selected.setAccessible(true);
+            var expected = CinemaEstates.id(CinemaEstates.ORDER.get(index));
+            require(expected.equals(selected.get(screen)), "selected catalogue lot " + expected);
+            int x = left + 205, y = top + 83;
+            require(screen.mouseClicked(x, y, 0), "preview accepts a click for " + expected);
+            require(screen.mouseDragged(x + 24, y, 0, 24, 0), "preview accepts dragging for " + expected);
+            screen.mouseReleased(x + 24, y, 0);
+            require(screen.mouseScrolled(x, y, 0, 1), "preview accepts scrolling for " + expected);
+            System.out.println("CINEMA_CATALOGUE_PREVIEW " + expected);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            error.printStackTrace();
+            System.out.println("CINEMA_ESTATE_FAIL " + error);
+            return false;
+        }
+    }
+
     private void visit(ServerPlayer player,int index,int step) {
         var id=CinemaEstates.id(CinemaEstates.ORDER.get(index));
         var access=player.registryAccess();
         var tier=HousingService.tier(access,id).orElseThrow();
         boolean bukchon = id.getPath().equals("bukchon");
-        ResourceLocation allowed=HousingService.extensions(access).keySet().stream()
-            .filter(candidate->CinemaEstates.extension(id,candidate)).findFirst().orElseThrow();
+        var allowed = ANNEX_PROGRESSION.get(index);
         switch(step) {
             case 0 -> {
                 if (index==0) {
@@ -182,7 +224,8 @@ final class CinemaCatalogFixture {
                 var home=HousingService.home(player).orElseThrow();
                 var plot=HousingService.plot(access,home).orElseThrow();
                 var annexes = offers(player, home, tier);
-                require(annexes.keySet().equals(java.util.Set.of(allowed)), "only the assigned extension is offered for " + id);
+                require(annexes.keySet().equals(Set.copyOf(ANNEX_PROGRESSION.subList(0, index + 1))),
+                    "current and earlier annexes are offered for " + id);
                 var fit = annexes.get(allowed);
                 var foot = CinemaAnnexes.installed(access, home).orElseThrow();
                 for (int x = foot.minX(); x <= foot.maxX(); x++) for (int z = foot.minZ(); z <= foot.maxZ(); z++)
@@ -225,11 +268,22 @@ final class CinemaCatalogFixture {
                 require(!HousingService.home(player).orElseThrow().hasExtension(ResourceLocation.parse("monarchslegacy:forge")),
                     "cross-lot extension refused "+id);
                 require(WonService.account(player).balance() == balance, "wrong-lot extension charges nothing");
+                if (index + 1 < ANNEX_PROGRESSION.size()) {
+                    var nextAnnex = ANNEX_PROGRESSION.get(index + 1);
+                    purchase(player, 3, nextAnnex);
+                    require(!HousingService.home(player).orElseThrow().hasExtension(nextAnnex)
+                        && WonService.account(player).balance() == balance, "later annex is locked for " + id);
+                }
                 purchase(player,3,allowed);
                 var extended = HousingService.home(player).orElseThrow();
                 require(extended.hasExtension(allowed), "qualified extension "+id+"/"+allowed);
                 var site = extended.site(allowed).orElseThrow();
                 require(site.x() == fit.anchorX() && site.z() == fit.anchorZ(), "advertised annex coordinates " + id);
+                if (index == 1 || bukchon) {
+                    for (var inherited : ANNEX_PROGRESSION.subList(0, index).reversed()) {
+                        buyInheritedAnnex(player, tier, inherited);
+                    }
+                }
                 expectedAnnex = allowed;
                 expectedSite = site;
             }
@@ -274,7 +328,7 @@ final class CinemaCatalogFixture {
             method.setAccessible(true);
             var listed = (Map<?, ?>)method.invoke(screen);
             var catalogue = HousingService.extensions(client.level.registryAccess());
-            require(java.util.List.copyOf(listed.keySet()).equals(java.util.List.copyOf(catalogue.keySet())),
+            require(List.copyOf(listed.keySet()).equals(List.copyOf(catalogue.keySet())),
                 "full extension catalogue is visible in the original order");
             var shown = (ResidenceExtension)listed.get(expectedAnnex);
             require(shown.anchorX() == expectedSite.x() && shown.anchorZ() == expectedSite.z(),
@@ -285,16 +339,20 @@ final class CinemaCatalogFixture {
             screen.mouseClicked(left + 164, top + 39, 0);
             var rowsMethod = HousingScreen.class.getDeclaredMethod("entries");
             rowsMethod.setAccessible(true);
-            var rows = (java.util.List<?>)rowsMethod.invoke(screen);
+            var rows = (List<?>)rowsMethod.invoke(screen);
             require(rows.size() == catalogue.size() + 1, "all extensions and the butler are listed");
-            int forgeIndex = java.util.List.copyOf(listed.keySet()).indexOf(ResourceLocation.parse("monarchslegacy:forge"));
-            require(forgeIndex >= 0 && forgeIndex < 6, "a wrong-lot extension is visible on the first page");
-            var forge = rows.get(forgeIndex);
-            var status = forge.getClass().getDeclaredMethod("status");
+            var catalogueIds = List.copyOf(catalogue.keySet());
+            var eligible = ANNEX_PROGRESSION.subList(0, lot + 1);
+            var status = rows.getFirst().getClass().getDeclaredMethod("status");
             status.setAccessible(true);
-            var label = (Component)status.invoke(forge);
-            require(label.getContents() instanceof TranslatableContents contents
-                && contents.getKey().equals("screen.shadowrelease.housing.annex_locked"), "wrong-lot listing is marked unavailable");
+            for (int i = 0; i < catalogueIds.size(); i++) {
+                var label = (Component)status.invoke(rows.get(i));
+                boolean locked = label.getContents() instanceof TranslatableContents contents
+                    && contents.getKey().equals("screen.shadowrelease.housing.annex_locked");
+                require(locked != eligible.contains(catalogueIds.get(i)), "agency unlock status " + catalogueIds.get(i));
+            }
+            int forgeIndex = catalogueIds.indexOf(ResourceLocation.parse("monarchslegacy:forge"));
+            require(forgeIndex >= 0 && forgeIndex < 6, "a wrong-lot extension is visible on the first page");
             screen.mouseClicked(left + 16, top + 60 + forgeIndex * 22, 0);
             require(screen.children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).noneMatch(widget ->
@@ -319,6 +377,29 @@ final class CinemaCatalogFixture {
         return CinemaAnnexes.offers(home.tier(), tier, CinemaAnnexes.installed(access, home), catalogue,
             CinemaAnnexes.sites(home, CinemaEstates.plotTier(access, home.tier(), CinemaEstates.legacyPlot(home)), catalogue),
             home::hasExtension);
+    }
+
+    private static void buyInheritedAnnex(ServerPlayer player, ResidenceTier tier, ResourceLocation id) {
+        var home = HousingService.home(player).orElseThrow();
+        var access = player.registryAccess();
+        var earlierSites = home.sites();
+        var target = offers(player, home, tier).get(id);
+        require(target != null, "inherited annex can be planned " + id);
+        var plot = HousingService.plot(access, home).orElseThrow();
+        while (!HousingRules.fits(plot, target)) {
+            purchase(player, 2, RADIUS);
+            var expanded = HousingService.plot(access, HousingService.home(player).orElseThrow()).orElseThrow();
+            require(expanded.radius() > plot.radius(), "inherited annex fits with available expansions " + id);
+            plot = expanded;
+        }
+        purchase(player, 3, id);
+        var purchased = HousingService.home(player).orElseThrow();
+        var site = purchased.site(id).orElseThrow(() -> new IllegalStateException("inherited annex purchase " + id));
+        require(site.x() == target.anchorX() && site.z() == target.anchorZ(), "added at the offered site " + id);
+        require(purchased.sites().entrySet().containsAll(earlierSites.entrySet()), "existing annexes kept their sites");
+        var placed = offers(player, purchased, tier);
+        require(earlierSites.keySet().stream().noneMatch(other -> target.overlaps(placed.get(other))), "inherited annex does not overlap earlier works " + id);
+        System.out.println("CINEMA_INHERITED_ANNEX " + purchased.tier() + " " + id + " radius=" + plot.radius());
     }
 
     private static void verifySoil(ServerLevel level, BlockPos feet) {
@@ -416,12 +497,18 @@ final class CinemaCatalogFixture {
         require(current.placed().orElseThrow().equals(placed) && HousingService.plot(access, current).orElseThrow().radius() == oldTier.radius(),
             "legacy geometry and existing land are preserved");
         require(HousingService.leave(player), "return to agency for real upgrade");
+        var vegetable = ANNEX_PROGRESSION.getFirst();
+        purchase(player, 3, vegetable);
+        var vegetableSite = HousingService.home(player).orElseThrow().site(vegetable).orElseThrow();
         var newer = CinemaEstates.id("seongsu");
         purchase(player, 0, newer);
         require(HousingService.enter(player), "new tier after upgrading an existing plot");
         var upgraded = HousingService.home(player).orElseThrow();
         require(upgraded.tier().equals(newer) && CinemaFronts.oriented(upgraded.placed().orElseThrow().building()), "upgrade installs oriented structure");
         require(upgraded.placed().orElseThrow().exit().equals(placed.exit()), "untouched home upgrades in place");
+        require(upgraded.site(vegetable).orElseThrow().equals(vegetableSite)
+            && offers(player, upgraded, HousingService.tier(access, newer).orElseThrow()).keySet()
+                .equals(Set.of(vegetable, ANNEX_PROGRESSION.get(1))), "upgrade keeps the garden plot site and unlocks the library");
         verifySoil(level, centre.offset(12, 0, -12));
         require(HousingService.leave(player), "return after the upgrade");
         data.restore(saved);
@@ -472,14 +559,20 @@ final class CinemaCatalogFixture {
     }
 
     private static void purchase(ServerPlayer player,int action,ResourceLocation id) {
+        withAgent(player, agent -> {
+            HousingService.open(player, agent);
+            HousingService.order(player, action, id, true);
+        });
+    }
+
+    private static void withAgent(ServerPlayer player, java.util.function.Consumer<HunterEntity> action) {
         var npc=(HunterEntity)SGEntities.HUNTER.get().create(player.level());
         require(npc!=null,"housing fixture NPC");
         npc.setNoAi(true);
         npc.moveTo(player.getX()+2,player.getY(),player.getZ());
         player.serverLevel().addFreshEntity(npc);
         try {
-            HousingService.open(player,npc);
-            HousingService.order(player,action,id,true);
+            action.accept(npc);
         } finally {
             npc.discard();
         }

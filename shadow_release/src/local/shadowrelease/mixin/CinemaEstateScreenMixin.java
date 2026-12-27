@@ -115,10 +115,18 @@ abstract class CinemaEstateScreenMixin {
     private void shadow$explainLockedAnnex(GuiGraphics graphics, Optional<ResidenceTier> tier, Optional<HousingRules.Plot> plot,
             CallbackInfo callback) {
         if (!shadow$lockedAnnex(chosenExtension) || chosenExtension.equals(ResidenceButler.SERVICE)) return;
-        boolean assigned = CinemaEstates.extension(ResourceLocation.tryParse(owned), chosenExtension);
         renderVisual(graphics, "extension", chosenExtension);
-        renderDescription(graphics, Component.translatable(assigned
-            ? "screen.shadowrelease.housing.annex_no_site" : "housing.shadowrelease.extension_wrong_lot"));
+        var lot = ResourceLocation.tryParse(owned);
+        Component reason;
+        if (CinemaEstates.extension(lot, chosenExtension)) {
+            reason = Component.translatable("screen.shadowrelease.housing.annex_no_site");
+        } else {
+            reason = CinemaEstates.requiredLot(chosenExtension)
+                .map(required -> Component.translatable("screen.shadowrelease.housing.annex_requires_lot",
+                    Component.translatable(HousingService.tierKey(required))))
+                .orElseGet(() -> Component.translatable("housing.shadowrelease.extension_wrong_lot"));
+        }
+        renderDescription(graphics, reason);
         callback.cancel();
     }
 

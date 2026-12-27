@@ -179,6 +179,7 @@
   "housing.shadowrelease.extension_site": "Место отмечено на схеме участка",
   "screen.shadowrelease.housing.annex_locked": "Недоступно",
   "screen.shadowrelease.housing.annex_no_site": "Для этой пристройки не нашлось свободного места на участке.",
+  "screen.shadowrelease.housing.annex_requires_lot": "Доступно с лота «%s» или выше.",
   "housing.shadowrelease.water.own_bukchon": "Эта команда доступна на участке вашей усадьбы Букчон.",
   "housing.shadowrelease.water.repaired": "Исправлены декоративные блоки с лишней водой в Букчоне: %s."
 }

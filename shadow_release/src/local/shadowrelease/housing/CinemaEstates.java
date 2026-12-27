@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -23,7 +22,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 public final class CinemaEstates {
-    public static final List<String> ORDER = List.of("hongdae","seongsu","yeouido","yeonnam","hangang","cinema_tower","bukchon");
+    private static final List<Lot> LOTS = List.of(
+        new Lot("hongdae", "vegetable"),
+        new Lot("seongsu", "library"),
+        new Lot("yeouido", "garage"),
+        new Lot("yeonnam", "garden"),
+        new Lot("hangang", "pool"),
+        new Lot("cinema_tower", "dojo"),
+        new Lot("bukchon", "koi_pond")
+    );
+    public static final List<String> ORDER = LOTS.stream().map(Lot::key).toList();
     public static final String LEGACY_PLOT = "shadowrelease:legacy_plot";
     public static final String BUILT_RADIUS = "shadowrelease:built_radius";
     public static final String HOUSE_MIN = "shadowrelease:house_min";
@@ -31,14 +39,8 @@ public final class CinemaEstates {
     private static final String NAMESPACE = "shadowrelease";
     private static final String KEY_TIER = "shadowrelease_estate";
     private static final String KEY_SLOT = "shadowrelease_estate_slot";
-    private static final Map<String,Set<String>> EXTENSIONS = Map.of(
-        "hongdae",Set.of("vegetable"),
-        "seongsu",Set.of("library"),
-        "yeouido",Set.of("garage"),
-        "yeonnam",Set.of("garden"),
-        "hangang",Set.of("pool"),
-        "cinema_tower",Set.of("dojo"),
-        "bukchon",Set.of("koi_pond"));
+
+    private record Lot(String key, String extension) {}
 
     private CinemaEstates() {}
 
@@ -47,7 +49,7 @@ public final class CinemaEstates {
     }
 
     public static boolean lot(ResourceLocation key) {
-        return key != null && key.getNamespace().equals(NAMESPACE) && EXTENSIONS.containsKey(key.getPath());
+        return key != null && key.getNamespace().equals(NAMESPACE) && ORDER.contains(key.getPath());
     }
 
     public static boolean active(RegistryAccess access) {
@@ -61,9 +63,16 @@ public final class CinemaEstates {
         return ordered;
     }
 
-    public static boolean extension(ResourceLocation tier,ResourceLocation extension) {
-        return !lot(tier) || ("monarchslegacy".equals(extension.getNamespace())
-            && EXTENSIONS.get(tier.getPath()).contains(extension.getPath()));
+    public static Optional<ResourceLocation> requiredLot(ResourceLocation extension) {
+        if (!"monarchslegacy".equals(extension.getNamespace())) return Optional.empty();
+        return LOTS.stream().filter(lot -> lot.extension().equals(extension.getPath()))
+            .map(lot -> id(lot.key())).findFirst();
+    }
+
+    public static boolean extension(ResourceLocation tier, ResourceLocation extension) {
+        if (!lot(tier)) return true;
+        int current = ORDER.indexOf(tier.getPath());
+        return requiredLot(extension).filter(required -> ORDER.indexOf(required.getPath()) <= current).isPresent();
     }
 
     public static Map<String,ResidenceUpgrade> upgrades(ResidenceTier tier,Map<String,ResidenceUpgrade> existing) {
