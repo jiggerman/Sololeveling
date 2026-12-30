@@ -42,15 +42,21 @@ def compile_project(src, output, classpath=cp):
     run('javac', ['-encoding', 'UTF-8', '-proc:none', '--release', '21', '-classpath',
                   os.pathsep.join(map(str, classpath)), '-d', output, *sorted(src.rglob('*.java'))])
 
-def make_jar(classes, resources, destination):
+def make_jar(classes, resources, destination, private_resources=None):
     temp = classes.parent / (destination.name + '.tmp')
     with z.ZipFile(temp, 'w', z.ZIP_DEFLATED) as dest:
         module = destination.name.split('-')[0]
         dest.writestr('META-INF/MANIFEST.MF', f'Manifest-Version: 1.0\r\nAutomatic-Module-Name: {module}\r\n\r\n')
-        for folder in (classes, resources):
+        folders = (classes, resources) if private_resources is None else (classes, resources, private_resources)
+        seen = set()
+        for folder in folders:
             for file in sorted(folder.rglob('*')):
                 if file.is_file():
-                    dest.write(file, file.relative_to(folder).as_posix())
+                    entry = file.relative_to(folder).as_posix()
+                    if entry in seen:
+                        raise ValueError(f'Duplicate JAR resource: {entry}')
+                    seen.add(entry)
+                    dest.write(file, entry)
     with z.ZipFile(temp) as dest:
         if dest.testzip() is not None:
             raise RuntimeError('Invalid JAR')
@@ -60,5 +66,9 @@ def make_jar(classes, resources, destination):
 if __name__ == '__main__':
     classes = fresh('release-') / 'classes'
     compile_project(proj / 'src', classes)
-    make_jar(classes, proj / 'resources', out)
+    private_assets = os.environ.get('SHADOW_CINEMA_ESTATE_RESOURCES')
+    assets = Path(private_assets).resolve(strict=True) if private_assets else None
+    if assets is not None and not (assets / 'data/shadowrelease/monarchslegacy/residence_tier').is_dir():
+        raise ValueError('Cinema estate resources do not contain the catalog')
+    make_jar(classes, proj / 'resources', out, assets)
 

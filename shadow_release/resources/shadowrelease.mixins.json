@@ -3,7 +3,22 @@
   "minVersion": "0.8",
   "package": "local.shadowrelease.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CinemaEstateServiceMixin",
+    "CinemaGrowthMixin",
+    "CinemaShowroomSizeMixin",
+    "ResidenceButlerMixin",
+    "ResidenceButlerAccess",
+    "ButlerContainerAccess",
+    "ResidenceBuildingsMixin",
+    "ResidenceShowroomMixin",
+    "ResidencePreservationMixin",
+    "ResidenceLegacyStatesMixin",
+    "SystemInventoryMenuAccess",
+    "SystemInventoryPageAccess"
+  ],
   "client": [
+    "CinemaEstateScreenMixin",
     "ArmyTabMixin",
     "ArmyStats",
     "ArmyKeyMixin",

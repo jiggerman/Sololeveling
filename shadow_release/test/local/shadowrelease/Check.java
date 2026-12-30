@@ -17,6 +17,7 @@ public class Check {
         if (!value) throw new AssertionError();
     }
     public static void main(String[] args) throws Exception {
+        ButlerPricingTest.run();
         SoloTrainingTest.run();
         CourierReturnTest.run();
         DungeonWavesTest.run();

@@ -3,6 +3,7 @@ package local.shadowrelease;
 import com.monarchslegacy.core.shadow.ShadowArmy;
 import com.monarchslegacy.core.shadow.ShadowSoldier;
 import local.shadowrelease.Formation.Preset;
+import local.shadowrelease.client.InventorySortControls;
 import local.shadowrelease.client.systemui.ShadowCards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -32,6 +33,7 @@ public final class ShadowRelease {
     public ShadowRelease(IEventBus modBus) {
         EliteMobs.register();
         ShadowCards.register();
+        InventorySortControls.register();
         modBus.addListener(AriseTargetPayload::register);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             cachedSession = null;
