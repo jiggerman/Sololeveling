@@ -5,3 +5,4 @@
 *.toml text eol=lf
 *.json text eol=lf
 .githooks/* text eol=lf
+*.cmd text eol=crlf
