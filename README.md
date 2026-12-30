@@ -1,16 +1,21 @@
-# Solo Leveling для TLauncher · Windows
+# Solo Leveling для TLauncher · Windows x64
 
 **[Скачать SoloLeveling.zip](https://github.com/jiggerman/Sololeveling/releases/latest/download/SoloLeveling.zip)** · [Все выпуски](https://github.com/jiggerman/Sololeveling/releases)
 
-1. В TLauncher откройте **TL MODS → Создать**. Создайте отдельную пустую сборку с именем `SoloLeveling`. Выберите Minecraft **1.21.1**, **NeoForge 21.1.262** и Java 21. Запустите до главного меню и закройте игру. Если нужной версии загрузчика нет в списке, понадобится отдельно подготовленный профиль с [NeoForge 21.1.262](https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.262/neoforge-21.1.262-installer.jar).
-2. Распакуйте **SoloLeveling.zip** в новую папку и дважды щёлкните **Install.cmd**. Нужен интернет. Если появится путь к пустой папке `versions\SoloLeveling\mods`, проверьте его и введите **y**.
-3. При сообщении **Ready** выберите сборку SoloLeveling в TLauncher и нажмите **Играть**. Создайте новый мир.
+1. Закройте игру и TLauncher. Распакуйте **SoloLeveling.zip** в отдельную папку.
+2. Дважды щёлкните **Install.cmd** и дождитесь сообщения **Installed SoloLeveling-1.1.0**. Первая установка займёт несколько минут, нужен интернет.
+3. В TLauncher выберите **SoloLeveling-1.1.0** в списке версий и нажмите **Играть**. Если лаунчер не открылся сам, запустите его обычным способом. При первом запуске он докачает игровые ресурсы. Создайте новый мир.
 
-Если установщик написал **Manual installation**, он подготовил папку `mods` рядом с Install.cmd. Через [ручную установку TL MODS](https://tlauncher.org/en/news_26/modpack-system_5100.html) добавьте все три JAR из неё в пустую сборку с указанными версиями. Это подходит и для нестандартной папки игры. Существующие файлы установщик не перезаписывает.
+Установщик использует `%APPDATA%\.minecraft`. Если в настройках TLauncher указана другая папка игры, перетащите **эту папку** на Install.cmd вместо двойного щелчка. Выбирайте каталог, содержащий `versions` и `libraries`. Сборка появится как локальная версия. Создавать модпак в TL MODS не требуется.
 
-В ZIP входят ShadowRelease 1.1.0 и SeoulGenFix 0.1.0. Установщик загружает [Monarchs Legacy 1.2.0 от trollleur1](https://www.curseforge.com/minecraft/mc-mods/monarchs-legacy/files/9636054) и проверяет SHA-256. При сбое сети скачайте этот файл вручную, положите `monarchslegacy-1.2.0.jar` рядом с Install.cmd и повторите запуск.
+## Что устанавливается
 
-Minecraft, TLauncher, приватные ресурсы поместий Cinema и отдельный перевод базового мода в архив не входят. Русские строки ShadowRelease включены. Для отката выберите прежнюю сборку. Не открывайте старые миры с другим набором модов.
+- Minecraft Java 1.21.1 и [NeoForge 21.1.262](https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.262/) через официальный установщик. Если в TLauncher ещё нет java-runtime-delta, установщик временно загружает Temurin 21 x64. Для запуска игры оставьте автоматический выбор Java 21.
+- [Monarchs Legacy 1.2.0](https://www.curseforge.com/minecraft/mc-mods/monarchs-legacy/files/9636054) с CurseForge, ShadowRelease 1.1.0 и SeoulGenFix 0.1.0. Контрольные суммы установщика NeoForge, временной Java и Monarchs Legacy проверяются по SHA-256.
+
+Профиль, моды и миры находятся в `versions\SoloLeveling-1.1.0`. Установщик добавляет недостающие библиотеки в общий каталог и не перезаписывает существующие файлы. Если папка профиля уже существует, повторный запуск оставит её без изменений. При сбое загрузки проверьте соединение и повторите установку. Для отката выберите прежнюю версию в TLauncher.
+
+В архив не входят TLauncher, файлы Minecraft, приватный каталог поместий Cinema и отдельный перевод базового мода. Русские строки ShadowRelease включены.
 
 ## Для разработчиков
 
