@@ -1,0 +1,101 @@
+{
+  "downloads": [
+    {
+      "file": "iris-neoforge-1.8.12+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/t3ruzodq/iris-neoforge-1.8.12%2Bmc1.21.1.jar",
+      "sha256": "3e3f94d2d5cdcb8145c4385d521974aa2d8669b2cc212351f70cf06488182e83"
+    },
+    {
+      "file": "sodium-neoforge-0.6.13+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/Pb3OXVqC/sodium-neoforge-0.6.13%2Bmc1.21.1.jar",
+      "sha256": "7acd7af2ef75ec883a6872c17494ead65e38025151eb08a1d60e36d34377f403"
+    },
+    {
+      "file": "ComplementaryReimagined_r5.10.1.zip",
+      "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+      "sha256": "f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928"
+    },
+    {
+      "file": "urbanforma_neo-0.21.jar",
+      "url": "https://cdn.modrinth.com/data/Rx95Nblg/versions/Wl15VN7b/urbanforma_neo-0.21.jar",
+      "sha256": "afdfd536f3ba3ab9c8f410101ef79ecedd609cf346a81d3677953cb2b545ca6f"
+    },
+    {
+      "file": "resourcefullib-neoforge-1.21-3.0.12.jar",
+      "url": "https://cdn.modrinth.com/data/G1hIVOrD/versions/x99nCLTm/resourcefullib-neoforge-1.21-3.0.12.jar",
+      "sha256": "5e36f2c69de008dc5795f730c84ab767688f15c810944b585485349a0c911261"
+    },
+    {
+      "file": "athena-neoforge-1.21.1-4.0.6.jar",
+      "url": "https://cdn.modrinth.com/data/b1ZV3DIJ/versions/dJgL278E/athena-neoforge-1.21.1-4.0.6.jar",
+      "sha256": "43699885bbce3343916d4c5c4940cf0e3f9f6f02fdeb46e8655e121b42282ec5"
+    },
+    {
+      "file": "chipped-neoforge-1.21.1-4.0.2.jar",
+      "url": "https://cdn.modrinth.com/data/BAscRYKm/versions/eqVowbGc/chipped-neoforge-1.21.1-4.0.2.jar",
+      "sha256": "18ac6fd6b30db4922ccc6ee8bea5b113f69587505b7529834f37ace506427291"
+    },
+    {
+      "file": "supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar",
+      "url": "https://cdn.modrinth.com/data/rOUBggPv/versions/dHxKMItg/supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar",
+      "sha256": "13a6db8ace244466d6a5be6dbd646a2b81fc3ffe650b17214bea67de8b814635"
+    },
+    {
+      "file": "fusion-1.3.18-neoforge-mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/p19vrgc2/versions/OrZdS3zr/fusion-1.3.18-neoforge-mc1.21.1.jar",
+      "sha256": "526ac6400ce45c5362abf0e447c43d568ae38f6907443f0efddeb5c758534695"
+    },
+    {
+      "file": "connectedglass-1.1.14-neoforge-mc1.21.jar",
+      "url": "https://cdn.modrinth.com/data/DghO0R02/versions/vF1S4Mfu/connectedglass-1.1.14-neoforge-mc1.21.jar",
+      "sha256": "e5b2a1cd8ef1b8a49a322aeccfc5cd9a53d8303613b9f30718f12a1e525d49fe"
+    },
+    {
+      "file": "Immersive-Vehicles-1.21.1-25.0.0.jar",
+      "url": "https://cdn.modrinth.com/data/BCzBuhJ5/versions/pape86EI/Immersive-Vehicles-1.21.1-25.0.0.jar",
+      "sha256": "97066ed9a36947ba4cd123b43d8414888b6e0fb3a856b35cc627856ef6cda036"
+    },
+    {
+      "file": "blueseoul_narae_v6.2.jar",
+      "url": "https://cdn.modrinth.com/data/dSwcyTFD/versions/MGaJ0PxD/blueseoul_narae_v6.2.jar",
+      "sha256": "22518c5ebbf80fcfc315d6f4975c08263abd22e1caee9db98940439687fc6136"
+    }
+  ],
+  "files": {
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/bukchon.json": "aefab42a0018129ab3dab346c8d9c414e6722308df5c09cbb2574ab9c2d78225",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/cinema_tower.json": "3d55510f97d88a5c55185c97aa64d366a8fef7b389cb8a3da72c99d699d85647",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/hangang.json": "686bd07e9da0caf06c6c14d68b6561f524a60bfa25c3ef9f010c9bae258879ed",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/hongdae.json": "18ec19105a11df4c60b16487e73097559521602ad119e1f11679c249d4152a38",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/seongsu.json": "b4df335bdd2f694ce7cbcbd2c4ea20993861a3b4f309fff820990c706c68ae28",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/yeonnam.json": "75705cfa5b0e24acc39c661cd99930a4540522f2ff6dc0a6fce6cc1931acb93a",
+    "assets/data/shadowrelease/monarchslegacy/residence_tier/yeouido.json": "af31c83595f457c2757217dd1d53ec805624e34f1c71364dfccb5d2c55a57a1b",
+    "assets/data/shadowrelease/structure/cinema/bukchon.nbt": "d5592d0c275d7d08b0e68fbc7706642c8dcafb36713351daa39cd9d969239c05",
+    "assets/data/shadowrelease/structure/cinema/cinema_tower.nbt": "21f044e1b141aecc13e00e0a4e4ae95a93b8478a6310b60e14b41ce9ae38e58f",
+    "assets/data/shadowrelease/structure/cinema/hangang.nbt": "da4346ae1c1bfb151ccdd9bf3c6c9f3e648847f05521587ae15abd1593661eff",
+    "assets/data/shadowrelease/structure/cinema/hongdae.nbt": "f8fa5bed9667ef56ad105a18371fa6200d957915807ceee9d7b223979b3b189f",
+    "assets/data/shadowrelease/structure/cinema/seongsu.nbt": "57889d299afce5959aa43d37cf7eb524d6e9be8ff897cd3a47d32f3ac5f4bd00",
+    "assets/data/shadowrelease/structure/cinema/yeonnam.nbt": "6e5143e53ded37ec55bab18beaf5ac09705e680c17ecb847f7de6baadc8dff1b",
+    "assets/data/shadowrelease/structure/cinema/yeouido.nbt": "9a56ea0cb3a9da540373b0e3ac699f41ce90df65c05ef4342755cff30dadd2ad",
+    "settings/config/iris.properties": "fa0520b0a48e9424d5038a6f06359715c27cf8c620a9d39739915f650991274a",
+    "settings/config/monarchslegacy-client.toml": "ac27b6c9493e723a8513d781ff49249e3617c3db633f26a7276aa535562eb649",
+    "settings/config/monarchslegacy-common.toml": "037b038858cd8f479a1bcae46f757bba914b5351a30a1682f880610e75465c4c",
+    "settings/config/monarchslegacy-defile-server.toml": "4d460380014e3dcedac50b0820ca019011f8f86787aafd4515ef32d3a07652d8",
+    "settings/config/monarchslegacy-evenements-server.toml": "cdc5437c1f8bc0b641bd1db76070aa1666db5d92e4a83180c2f17b92afdc14e6",
+    "settings/config/monarchslegacy-groupe-server.toml": "de04b1fa94ba947f23c0fc5f444e55cadd2eb9e9bc5f6dd91a34d03693d1ba3d",
+    "settings/config/monarchslegacy-holi-server.toml": "374e2274c0d0e4cf9ee78c4661f6c0c20ce7be29c7824e2c980a32374106121f",
+    "settings/config/monarchslegacy-matsuri-server.toml": "baf30a26d393d9c7532143da0a6f69127b0cbe28c410635a4d5c88d60c3e8742",
+    "settings/config/monarchslegacy-noel-server.toml": "2b9f58bf6c3c080beade73f0581d169da38b310a049750d2e923f761d24a6fc7",
+    "settings/config/mtsconfig.json": "c9d6b72648068eb2a8c7aa8f1ad8136d1c87a982bb5a74f5dcfac439bb823e78",
+    "settings/config/mtsconfigclient.json": "b8d262b69d6aa16b466627db2c9fcda32d7213b597ed82faff9a78ecaaa03f4f",
+    "settings/config/mtscraftingoverrides.json": "553c1bdae069cce18466af1cef7888677652cdaf316ac1d785ec4e6ce6a945d2",
+    "settings/config/mtsexternaldamageoverrides.json": "8e9f636fd13ba184cccff97af4e349883b261bb509c1d1f725fd123f49030139",
+    "settings/config/seoulfacades-common.toml": "c333cc66cbd634a5e0a225ad6c73c3161cda7580ff4dafd50103675d1fec7f1d",
+    "settings/config/seoultraffic-client.toml": "dfdef93146cf1d2eab25b09a799e161854c28111d0169f603e0dbd045e8ede22",
+    "settings/config/seoulvisuals-client.toml": "515126b559f844a6ce38190546ab1c50619784bf75e5c0a138e9230a7a879e13",
+    "settings/config/seoulvisuals-common.toml": "27101e7cd08effef015285e580997ee8f1fbe42c2838f945385138b73fa43e86",
+    "settings/config/sodium-options.json": "00c7dd465e12693baeb0f9844848eb087f627d98827df51111b080af462d7d73",
+    "settings/options.txt": "7ed6a7297505159d9271888bd85565ceb536d1ebdac1b452929439894f0bed16",
+    "settings/resourcepacks/Monarchs-Legacy-RU-1.2.0.zip": "92fcad037b5068f0eaa33f31402772f751421e0eeddea286b648c2620339fc40",
+    "settings/shaderpacks/ComplementaryReimagined_r5.10.1.zip.txt": "08a5ba394a7d2c0bc52ec83934c2b4acf29f334e298ee204c14cc721d0dbe0c0"
+  }
+}

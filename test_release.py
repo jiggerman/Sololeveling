@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from package_release import package
+from package_release import JARS, LOCK, package, prepare
 
 
 class ReleaseTest(unittest.TestCase):
@@ -17,11 +17,14 @@ class ReleaseTest(unittest.TestCase):
             with ZipFile(root / 'release.zip') as archive:
                 self.assertEqual(set(archive.namelist()), {
                     'README.md', 'LICENSE', 'Install.ps1', 'Install.cmd',
-                    'addons/shadowrelease-1.1.0.jar', 'addons/seoulgenfix-0.1.0.jar'})
+                    'cinema.json', *('addons/' + Path(path).name for path in JARS),
+                    *(name for name in LOCK['files'] if name.startswith('settings/'))})
                 archive.extractall(root)
 
+            prepare(root, root / 'prepared')
+            self.assertEqual(len(list((root / 'prepared').rglob('*.nbt'))), 7)
             game = root / '.minecraft'
-            profile = game / 'versions/SoloLeveling-1.1.0'
+            profile = game / 'versions/SoloLeveling-Cinema-1.1.0'
             script = root / 'Install.ps1'
 
             def install():
@@ -64,6 +67,14 @@ class ReleaseTest(unittest.TestCase):
             (root / 'fixture/libraries/keep.jar').write_bytes(b'replacement')
 
             source = script.read_text()
+            # Stand in for Modrinth only. Keep hash checks on the packaged settings.
+            fake = r'''
+    function Get-VerifiedFile($Url, $Path, $Digest) {
+        [IO.File]::WriteAllText($Path, 'fixture')
+    }
+'''
+            source = source.replace('    foreach ($item in $lock.downloads)',
+                                    fake + '    foreach ($item in $lock.downloads)')
             before = source.index('    $java =')
             after = source.index('    if (![IO.File]::Exists("$mc')
             stub = r'''
@@ -72,7 +83,7 @@ class ReleaseTest(unittest.TestCase):
     [IO.File]::WriteAllText("$profile\mods\monarchslegacy-1.2.0.jar", "fixture")
 '''
             failure = r'''
-    Get-VerifiedFile "$PSScriptRoot\fixture\versions\1.21.1\1.21.1.jar" "$work\file.jar" 'bad'
+        Confirm-FileHash "$profile\options.txt" 'bad'
 '''
             script.write_text(source[:before] + failure + source[after:])
             failed = install()
@@ -90,5 +101,17 @@ class ReleaseTest(unittest.TestCase):
                              ['x:y:2', 'a:b:1:natives-windows'])
             self.assertEqual((game / client).read_bytes(), b'patched')
             self.assertEqual((game / 'libraries/keep.jar').read_bytes(), b'original')
-            self.assertEqual(len(list((profile / 'mods').glob('*.jar'))), 3)
+            self.assertEqual(len(list((profile / 'mods').glob('*.jar'))), 17)
+            options = (profile / 'options.txt').read_text('utf8').splitlines()
+            self.assertIn('lang:ru_ru', options)
+            self.assertIn('resourcePacks:["vanilla","mod_resources","file/Monarchs-Legacy-RU-1.2.0.zip"]', options)
+            with ZipFile(profile / 'resourcepacks/Monarchs-Legacy-RU-1.2.0.zip') as ru:
+                self.assertEqual(len(json.loads(ru.read('assets/monarchslegacy/lang/ru_ru.json'))), 14473)
+            self.assertTrue((profile / 'shaderpacks/ComplementaryReimagined_r5.10.1.zip').is_file())
+            mts = json.loads((profile / 'config/mtsconfig.json').read_bytes())
+            self.assertEqual(mts['general']['joinedPlayers']['value'], [])
+            with ZipFile(profile / 'mods/shadowrelease-1.1.0.jar') as addon:
+                data = [name for name in addon.namelist() if name.startswith('data/shadowrelease/')]
+                self.assertEqual(len(data), 14)
+                self.assertEqual(len({Path(name).stem for name in data}), 7)
             self.assertFalse(list(game.glob('sl-*')))

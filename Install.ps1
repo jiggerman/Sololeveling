@@ -1,7 +1,7 @@
 param([string]$GameRoot = "$env:APPDATA\.minecraft", [switch]$NoLaunch)
 $ErrorActionPreference = 'Stop'
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
-$id = 'SoloLeveling-1.1.0'
+$id = 'SoloLeveling-Cinema-1.1.0'
 $target = Join-Path $GameRoot "versions\$id"
 $launcher = Join-Path $GameRoot 'TLauncher.exe'
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -11,11 +11,15 @@ function Get-VerifiedFile($Url, $Path, $Digest) {
     $client = New-Object Net.WebClient
     try { $client.DownloadFile($Url, $Path) }
     finally { $client.Dispose() }
+    Confirm-FileHash $Path $Digest
+}
+
+function Confirm-FileHash($Path, $Digest) {
     $sha = [Security.Cryptography.SHA256]::Create()
     $stream = [IO.File]::OpenRead($Path)
     try { $actual = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
     finally { $stream.Dispose(); $sha.Dispose() }
-    if ($actual -ne $Digest) { throw "Checksum mismatch: $Url" }
+    if ($actual -ne $Digest) { throw "Checksum mismatch: $Path" }
 }
 
 function Convert-Arguments($Items) {
@@ -58,8 +62,29 @@ function New-LocalVersion($Base, $Neo, $Output) {
 function Install-Pack {
     $profile = "$work\profile"
     [IO.Directory]::CreateDirectory("$profile\mods") | Out-Null
-    foreach ($jar in 'shadowrelease-1.1.0.jar','seoulgenfix-0.1.0.jar') {
+    foreach ($jar in 'shadowrelease-1.1.0.jar','seoulgenfix-0.1.0.jar',
+                     'seoulfacades-0.3.1.jar','seoultraffic-0.1.0.jar','seoulvisuals-0.1.0.jar') {
         [IO.File]::Copy("$PSScriptRoot\addons\$jar", "$profile\mods\$jar")
+    }
+    $lock = Get-Content -LiteralPath "$PSScriptRoot\cinema.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($entry in $lock.files.PSObject.Properties) {
+        if (!$entry.Name.StartsWith('settings/')) { continue }
+        $relative = $entry.Name.Substring(9)
+        if ($relative -notmatch '^(options\.txt|(config|resourcepacks|shaderpacks)/[a-zA-Z0-9_.-]+)$') {
+            throw "Invalid Cinema setting: $relative"
+        }
+        $dest = Join-Path $profile $relative
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
+        [IO.File]::Copy("$PSScriptRoot\settings\$relative", $dest)
+        Confirm-FileHash $dest $entry.Value
+    }
+    foreach ($item in $lock.downloads) {
+        if ($item.file -notmatch '^[a-zA-Z0-9_.+-]+\.(jar|zip)$' -or $item.url -notlike 'https://cdn.modrinth.com/data/*') {
+            throw 'Invalid Cinema dependency'
+        }
+        $folder = if ($item.file.EndsWith('.zip')) { 'shaderpacks' } else { 'mods' }
+        Write-Host "Downloading $($item.file)..."
+        Get-VerifiedFile $item.url "$profile\$folder\$($item.file)" $item.sha256
     }
     $java = "$GameRoot\runtime\java-runtime-delta\windows\java-runtime-delta\bin\java.exe"
     if (![IO.File]::Exists($java)) {
